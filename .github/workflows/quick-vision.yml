@@ -38,7 +38,7 @@ jobs:
           echo "FILE=$F"
           ffmpeg -hide_banner -loglevel error -ss "$SS" -i "$F" -frames:v 1 -vf scale=540:-1 -q:v 4 frame.jpg
           ls -la frame.jpg
-      - name: Vision
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/vision_single.py frame.jpg "${{ inputs.artifact }}@${{ inputs.ss }}s"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ inputs.artifact }}
+          path: frame.jpg
