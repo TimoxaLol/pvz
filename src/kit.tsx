@@ -4,7 +4,7 @@ import React, { createContext, useContext, useMemo } from "react";
 import * as THREE from "three";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
-import { EffectComposer, DepthOfField, Bloom, Vignette } from "@react-three/postprocessing";
+import { EffectComposer, DepthOfField, Vignette } from "@react-three/postprocessing";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -291,7 +291,7 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
     {/* холодный лунный свет + тёплый натриевый фонарь: длинные мягкие тени на мокром асфальте */}
     <hemisphereLight args={["#3b5480", "#0a101c", 0.65]} />
     <directionalLight position={[-5, 8, 4]} intensity={1.35} color="#9db8ea" castShadow
-      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={6} shadow-bias={-0.0006}
+      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={6} shadow-bias={-0.0006}
       shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} />
     <spotLight position={[2.5, 4.8, 3.6]} angle={0.85} penumbra={0.85}
       intensity={55} decay={1.35} distance={14} color="#ffbc6b" />
@@ -301,7 +301,7 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
     {/* лампы дневного света над стойкой: мягкие тени, тёплый блик вывески с улицы */}
     <hemisphereLight args={["#b7cbe0", "#1a2030", 0.62]} />
     <directionalLight position={[-0.6, 4.0, 2.4]} intensity={1.7} color="#e7f0ff" castShadow
-      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={7} shadow-bias={-0.0005}
+      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={7} shadow-bias={-0.0005}
       shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} />
     <pointLight position={[-0.9, 2.85, -0.3]} intensity={9} decay={1.35} distance={8} color="#fff4da" />
     <pointLight position={[1.6, 2.3, 1.8]} intensity={5} decay={1.5} distance={7} color="#ffae5e" />
@@ -310,7 +310,7 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
     {/* тусклая лампа в глубине склада + холодный свет с улицы */}
     <hemisphereLight args={["#587096", "#0a0e18", 0.45]} />
     <directionalLight position={[-4, 6, 3]} intensity={0.85} color="#8faee0" castShadow
-      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={7}
+      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={7}
       shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} />
     <pointLight position={[0.4, 2.8, -0.4]} intensity={11} decay={1.45} distance={7} color="#ffc785" />
     <pointLight position={[2.6, 1.9, 0.8]} intensity={3} decay={1.6} distance={5} color="#5d8fd6" />
@@ -331,18 +331,21 @@ export const Scene3D: React.FC<{ t0: number; cam: CamKey[]; focus: V3; light?: L
     const [, p, l, fov] = camAt(t, cam);
     const pos = new THREE.Vector3(...p);
     pos.x += Math.sin(frame / 23) * 0.012; pos.y += Math.sin(frame / 17) * 0.008;   // «ручная» камера
+    // dpr=0.5: буфер WebGL 540×960 растягивается на 1080×1920 — мягкая «киношная» картинка,
+    // субтитры остаются чёткими, а CPU-рендер на GitHub Actions становится в ~4 раза быстрее.
     return (
       <ShotCtx.Provider value={{ t0, cam: pos }}>
-        <ThreeCanvas width={width} height={height} shadows={{ type: THREE.PCFSoftShadowMap }}
-          gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: false }} style={{ backgroundColor: bg }}>
+        <ThreeCanvas width={width} height={height} dpr={0.5}
+          shadows={{ type: THREE.PCFSoftShadowMap }}
+          gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: false }}
+          style={{ backgroundColor: bg }}>
           <ShotCtx.Provider value={{ t0, cam: pos }}>
             {fog ? <fog attach="fog" args={fog} /> : null}
             <CamRig pos={pos} look={new THREE.Vector3(...l)} fov={fov ?? 74} />
             <Lights preset={light} windowX={windowX} />
             {children}
             <EffectComposer multisampling={0}>
-              <DepthOfField target={focus} focalLength={0.015} bokehScale={bokeh} height={540} />
-              <Bloom luminanceThreshold={1.05} intensity={0.45} mipmapBlur />
+              <DepthOfField target={focus} focalLength={0.015} bokehScale={bokeh} height={200} />
               <Vignette eskil={false} offset={0.28} darkness={0.42} />
             </EffectComposer>
           </ShotCtx.Provider>
