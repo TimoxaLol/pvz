@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { Box, Sign, Clock, canvasTex, useSec } from "./kit";
+import { Box, Sign, Clock, canvasTex, useCanvasTex, useSec } from "./kit";
 import type { V3 } from "./kit";
 
 // мягкая скруглённая деталь (без мультяшной обводки рёбер)
@@ -97,7 +97,7 @@ const makeMapTex = () => canvasTex(640, 800, (g) => {
   g.fillStyle = "#a82118"; g.font = "900 52px Arial Black, Arial, sans-serif"; g.fillText("СМОТРИТЕЛЬ", 320, 748);
 });
 
-const makeCctvTex = (empty: boolean, sec: number) => canvasTex(512, 320, (g) => {
+const drawCctv = (g: CanvasRenderingContext2D, empty: boolean, sec: number) => {
   g.fillStyle = "#0b1718"; g.fillRect(0, 0, 512, 320);
   if (empty) {
     g.fillStyle = "#203133"; g.fillRect(0, 225, 512, 95);
@@ -112,9 +112,9 @@ const makeCctvTex = (empty: boolean, sec: number) => canvasTex(512, 320, (g) => 
   g.fillStyle = "#a8ffdf"; g.font = "700 20px monospace"; g.textAlign = "left";
   g.fillText(`02:${String(Math.floor(sec / 60) % 60).padStart(2, "0")}:${String(Math.floor(sec) % 60).padStart(2, "0")}`, 18, 298);
   g.fillStyle = "#ff4d4d"; g.beginPath(); g.arc(485, 28, 8, 0, Math.PI * 2); g.fill();
-});
+};
 
-const stopwatchTex = (sec: number) => canvasTex(256, 256, (g) => {
+const drawStopwatch = (g: CanvasRenderingContext2D, sec: number) => {
   g.fillStyle = "#f4f1e6"; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
   g.strokeStyle = "#1b1f26"; g.lineWidth = 12; g.stroke();
   for (let i = 0; i < 60; i++) {
@@ -130,7 +130,7 @@ const stopwatchTex = (sec: number) => canvasTex(256, 256, (g) => {
   g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128);
   g.lineTo(128 + Math.sin(a) * 90, 128 - Math.cos(a) * 90); g.stroke();
   g.fillStyle = "#d63a2b"; g.beginPath(); g.arc(128, 128, 8, 0, Math.PI * 2); g.fill();
-});
+};
 
 // ---------- реквизит с реальными деталями ----------
 export const Parcel: React.FC<{ p: V3; s?: V3; code?: string }> = ({ p, s = [0.42, 0.3, 0.4], code = "W-042" }) => {
@@ -334,7 +334,7 @@ export const Gazelle: React.FC<{ leave: number; sec: number }> = ({ leave, sec }
 // ---------- секундомер: корпус, заводная головка, кнопки, ремешок ----------
 export const Stopwatch: React.FC<{ p?: V3; sec: number; scale?: number; hand?: boolean }> =
   ({ p = [0.4, 1.35, 0.3], sec, scale = 1, hand = false }) => {
-    const tex = useMemo(() => stopwatchTex(sec), [Math.floor(sec * 2)]);
+    const tex = useCanvasTex(256, 256, (g) => drawStopwatch(g, sec), [Math.floor(sec * 2)]);
     return (<group position={p} scale={[scale, scale, scale]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.23, 0.23, 0.06, 32]} />
@@ -463,7 +463,7 @@ const Monitor2: React.FC<{ p: V3 }> = ({ p }) => (
 
 export const CctvMonitor: React.FC<{ p: V3; rotY?: number; empty?: boolean; sec: number }> =
   ({ p, rotY = 0, empty = false, sec }) => {
-    const tex = useMemo(() => makeCctvTex(empty, sec), [empty, Math.floor(sec)]);
+    const tex = useCanvasTex(512, 320, (g) => drawCctv(g, empty, sec), [empty, Math.floor(sec)]);
     return (<group position={p} rotation={[0, rotY, 0]}>
       <RoundedBox p={[0, 0, 0]} s={[0.95, 0.68, 0.06]} c="#202830" r={0.02} />
       <mesh position={[0, 0, 0.035]}><planeGeometry args={[0.86, 0.56]} />

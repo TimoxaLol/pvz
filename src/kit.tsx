@@ -1,6 +1,6 @@
 // Набор для сцен в стиле «дудлы в 3D» на three.js внутри Remotion.
 // Всё в метрах: x вправо, y вверх, z к камере. Задняя стена комнаты при z = −d/2.
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
@@ -53,6 +53,17 @@ export const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   draw(cv.getContext("2d")!);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+// Динамическая текстура без утечки памяти: один canvas/текстура на компонент,
+// перерисовывается при изменении deps (важно для CPU-рендера сотен кадров подряд).
+export const useCanvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, deps: React.DependencyList) => {
+  const ref = useMemo(() => {
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return { cv, t };
+  }, [w, h]);
+  useEffect(() => { draw(ref.cv.getContext("2d")!); ref.t.needsUpdate = true; }, deps);
+  return ref.t;
 };
 export const label = (txt: string, bg: string, fg: string, w = 512, h = 176, sz = 110) => canvasTex(w, h, (g) => {
   g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = `900 ${sz}px Arial Black, Arial, sans-serif`;

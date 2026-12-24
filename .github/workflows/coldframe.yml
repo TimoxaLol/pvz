@@ -22,6 +22,12 @@ on:
       min-frames-per-chunk:
         description: Minimum frames per machine (lower to get all 20 machines on short segments)
         default: "60"
+      frame-timeout:
+        description: Per-frame timeout in ms
+        default: "300000"
+      concurrency:
+        description: Remotion concurrency per machine
+        default: "1"
 
 jobs:
   render:
@@ -32,6 +38,8 @@ jobs:
       props: ${{ inputs.props }}
       output-name: ${{ inputs.output-name }}
       min-frames-per-chunk: ${{ fromJSON(inputs.min-frames-per-chunk) }}
+      frame-timeout: ${{ fromJSON(inputs.frame-timeout) }}
+      concurrency: ${{ inputs.concurrency }}
       # project-dir: .        # folder with package.json, if not the repo root
       gl: swangle            # WebGL on CPU runners; "angle" or "egl" if you know better
       # chunk-timeout: 60     # minutes before a stuck machine is stopped
