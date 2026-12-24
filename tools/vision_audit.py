@@ -1,4 +1,4 @@
-import json, sys, urllib.request, time, os, base64
+import json, sys, urllib.request, urllib.error, time, os, base64
 
 idx = int(sys.argv[1])
 path = sys.argv[2]
@@ -36,8 +36,11 @@ for attempt in range(8):
         open("result.json", "w").write(txt)
         print("OK frame", idx, txt[:200])
         break
+    except urllib.error.HTTPError as e:
+        print("retry", idx, attempt, "HTTP", e.code, e.read().decode()[:200], flush=True)
+        time.sleep(2 + attempt * 3)
     except Exception as e:
         print("retry", idx, attempt, str(e)[:160], flush=True)
-        time.sleep(3 + attempt * 4)
+        time.sleep(2 + attempt * 3)
 else:
     open("result.json", "w").write(json.dumps({"frame": idx, "error": "rate_limited"}))
