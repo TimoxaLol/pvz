@@ -14,6 +14,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm i --no-save typescript @types/node
+      - run: npm i --no-save typescript@5.6.3 @types/node
       - run: ./node_modules/.bin/tsc --noEmit
       - run: npx remotion compositions src/index.ts
