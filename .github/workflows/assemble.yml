@@ -1,12 +1,15 @@
 name: assemble
-# Склейка 5 сегментов, отрендеренных на 5 репозиториях (100 машин GitHub Actions).
+# Склейка 10 сегментов, отрендеренных на 2 аккаунтах × 5 репозиториев (40 параллельных машин).
 on:
   workflow_dispatch:
     inputs:
       runs:
-        description: '5 run id через запятую (seg1..seg5)'
+        description: '10 run id через запятую (по порядку seg1..seg10)'
         required: true
         default: ''
+      output:
+        description: 'Имя выходного файла'
+        default: 'pvz-night-shift-v4.mp4'
 permissions:
   contents: read
   actions: read
@@ -17,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-      - name: Download 5 segments
+      - name: Download 10 segments
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUNS: ${{ inputs.runs }}
@@ -25,28 +28,32 @@ jobs:
           set -euo pipefail
           mkdir -p seg
           IFS=',' read -ra IDS <<< "$RUNS"
-          [ "${#IDS[@]}" -eq 5 ] || { echo "Need 5 run ids"; exit 1; }
+          [ "${#IDS[@]}" -eq 10 ] || { echo "Need 10 run ids"; exit 1; }
           for i in "${!IDS[@]}"; do
             n=$((i+1))
-            gh run download "${IDS[$i]}" -R "TimoxaLol/pvz-seg$n" -n "seg$n" -D "seg/$n"
+            REPO="TimoxaLol/pvz-seg$n"
+            [ "$n" -le 5 ] || REPO="ajdhdhbr396-cpu/pvz-seg$n"
+            gh run download "${IDS[$i]}" -R "$REPO" -n "seg$n" -D "seg/$n"
           done
           : > list.txt
-          for n in 1 2 3 4 5; do
+          for n in $(seq 1 10); do
             F=$(find "seg/$n" -type f -name '*.mp4' | head -1)
             [ -n "$F" ] || { echo "Missing mp4 for segment $n"; exit 1; }
             echo "file '$F'" >> list.txt
           done
           cat list.txt
       - name: Concat + encode once
+        env:
+          OUT: ${{ inputs.output }}
         run: |
           set -euo pipefail
           ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i list.txt \
             -c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p -c:a aac -b:a 320k -movflags +faststart \
-            pvz-night-shift-v4.mp4
-          ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets,width,height,r_frame_rate -of default=nw=1 pvz-night-shift-v4.mp4
-          ffprobe -v error -show_entries format=duration,size -of default=nw=1 pvz-night-shift-v4.mp4
+            "$OUT"
+          ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets,width,height,r_frame_rate -of default=nw=1 "$OUT"
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$OUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: pvz-night-shift-v4
-          path: pvz-night-shift-v4.mp4
+          name: pvz-final
+          path: ${{ inputs.output }}
           compression-level: 0
