@@ -8,8 +8,9 @@ import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { Easing, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
 import { CH, CW, PLANE_H, PLANE_W, drawDoodle, Look, Pose } from "./doodle";
+import { visemeAt, narrativeClock, Speaker, STOPWATCH_START } from "./viseme";
 
 export const FPS = 30;
 export const LINE = "#20180f";
@@ -80,7 +81,7 @@ export const Sign: React.FC<{ p: V3; w: number; h: number; text: string; bg: str
 
 // Настенные часы: hh:mm. bonk — масштаб всей группы (НЕ только циферблата).
 export const Clock: React.FC<{ p: V3; r?: number; hh?: number; mm?: number; scale?: number }> = ({ p, r = 0.17, hh = 10, mm = 10, scale = 1 }) => {
-  const tex = useMemo(() => canvasTex(256, 256, (g) => {
+  const tex = useCanvasTex(256, 256, (g) => {
     g.fillStyle = "#fbf7ea"; g.beginPath(); g.arc(128, 128, 120, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#1d1f23"; g.lineWidth = 14; g.stroke();
     for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; g.lineWidth = i % 3 ? 4 : 8; g.beginPath();
       g.moveTo(128 + Math.sin(a) * 92, 128 - Math.cos(a) * 92); g.lineTo(128 + Math.sin(a) * 106, 128 - Math.cos(a) * 106); g.stroke(); }
@@ -89,7 +90,7 @@ export const Clock: React.FC<{ p: V3; r?: number; hh?: number; mm?: number; scal
     const ha = (((hh % 12) + mm / 60) / 12) * Math.PI * 2, ma = (mm / 60) * Math.PI * 2;
     g.lineWidth = 9; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(ha) * 55, 128 - Math.cos(ha) * 55); g.stroke();
     g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(ma) * 85, 128 - Math.cos(ma) * 85); g.stroke();
-  }), [hh, mm]);
+  }, [hh, mm]);
   return <mesh position={p} scale={[scale, scale, 1]}><circleGeometry args={[r, 40]} />
     <meshStandardMaterial map={tex} emissive="#fff7e0" emissiveMap={tex} emissiveIntensity={0.35} /></mesh>;
 };
@@ -199,7 +200,8 @@ const track = (t: number, keys: Key[]): [number, number] => {
 export type Actor = {
   pos: V3; look: Look; seed: number; scale?: number;
   expr: [number, string][];                 // [[секунда, эмоция], ...] — бонк на каждой смене
-  handF?: Key[]; handB?: Key[]; lean?: Key[]; talk?: [number, number][]; walk?: Key[]; hidden?: [number, number][];
+  handF?: Key[]; handB?: Key[]; lean?: Key[]; walk?: Key[]; hidden?: [number, number][];
+  speaker?: Speaker;                        // кто произносит реплику: артикуляция по буквам
 };
 // Жест «указать» в сторону (dx, dz) от плеча: замах → выброс → удержание → возврат.
 export const pointKeys = (t: number, dx: number, dz: number, hold = 1.0, side: "f" | "b" = "f"): Key[] => {
@@ -223,7 +225,7 @@ export const Doodle: React.FC<{ a: Actor }> = ({ a }) => {
   const bonk = tc > -10 && tb >= 0 ? Math.exp(-tb / 3.5) * Math.cos(tb * 1.25) : 0;
   let sd = a.seed * 9301 + f2 * 49297; const rnd = () => ((sd = (sd * 233280 + 49297) % 233280) / 233280);
   const dart = Math.sin(t * 1.7 + a.seed * 2) > 0.6 ? 0.9 : Math.sin(t * 1.3 + a.seed) < -0.7 ? -0.9 : 0;
-  const talking = a.talk?.some(([s, e]) => t >= s && t < e);
+  const vis = a.speaker ? visemeAt(t, a.speaker) : null;
   const pos = a.walk ? (() => { const [x, z] = track(t, a.walk!); return [x, a.pos[1], z] as V3; })() : a.pos;
   // походка: фаза шага и амплитуда из фактической скорости перемещения
   let walkAmp = 0, gait = 0;
@@ -235,7 +237,8 @@ export const Doodle: React.FC<{ a: Actor }> = ({ a }) => {
   }
   const pose: Pose = {
     expr: ex, blink: (f2 + a.seed * 37) % 79 < 3, bonk, breathe: Math.sin(f2 / 14) * 0.012, lookX: dart,
-    talk: talking ? 0.25 + 0.75 * Math.abs(Math.sin(t * FPS * Math.PI / 3.5)) : 0,
+    viseme: vis, propSec: Math.max(0, t - STOPWATCH_START),
+    talk: vis && vis !== "M" ? 1 : 0,
     handF: a.handF ? track(t, a.handF) : (walkAmp > 0.1 ? [REST_F[0] + Math.sin(gait) * 0.1 * walkAmp, REST_F[1] + Math.abs(Math.cos(gait)) * 0.07 * walkAmp] : REST_F),
     handB: a.handB ? track(t, a.handB) : (walkAmp > 0.1 ? [REST_B[0] - Math.sin(gait) * 0.1 * walkAmp, REST_B[1] + Math.abs(Math.cos(gait)) * 0.07 * walkAmp] : REST_B),
     lean: a.lean ? track(t, a.lean)[0] : 0, tilt: Math.sin(t * 1.1 + a.seed) * 0.03,
@@ -322,8 +325,10 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
     {/* лампы дневного света над стойкой: мягкие тени, контровой свет с улицы */}
     <hemisphereLight args={["#b7cbe0", "#1a2030", 0.68]} />
     <directionalLight position={[-0.6, 4.0, 2.4]} intensity={1.85} color="#e7f0ff" castShadow
-      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={5} shadow-bias={-0.00035} shadow-normalBias={0.02}
-      shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} />
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={4} shadow-bias={-0.0003} shadow-normalBias={0.02}
+      shadow-camera-left={-4.2} shadow-camera-right={4.2} shadow-camera-top={4.2} shadow-camera-bottom={-4.2} />
+    <spotLight position={[-0.8, 3.0, 0.2]} angle={0.95} penumbra={0.8} intensity={18} decay={1.4} distance={8} color="#fff2d8" castShadow
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-0.0004} shadow-normalBias={0.02} />
     <pointLight position={[-0.9, 2.85, -0.3]} intensity={10} decay={1.35} distance={8} color="#fff4da" />
     <pointLight position={[1.6, 2.3, 1.8]} intensity={6} decay={1.5} distance={7} color="#ffae5e" />
     <pointLight position={[-2.4, 2.2, -1.9]} intensity={3} decay={1.6} distance={5} color="#6f93d8" />
@@ -347,35 +352,53 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
 // Глобальный DepthOfField убран: он размывал лица и предметы вместо фона. Глубина достигается
 // светом, туманом и композицией, а резкость лиц и реквизита остаётся полной.
 export const Scene3D: React.FC<{ t0: number; cam: CamKey[]; focus?: V3; light?: LightPreset; bg?: string; windowX?: number;
-  fog?: [string, number, number]; exposure?: number; bokeh?: number; children: React.ReactNode }> =
-  ({ t0, cam, light = "day", bg = "#9fbfe0", windowX = -3, fog, exposure = 1.18, children }) => {
+  fog?: [string, number, number]; exposure?: number; bokeh?: number; cctv?: boolean; children: React.ReactNode }> =
+  ({ t0, cam, light = "day", bg = "#9fbfe0", windowX = -3, fog, exposure = 1.18, cctv = false, children }) => {
     const frame = useCurrentFrame();
     const { width, height } = useVideoConfig();
     const t = t0 + frame / FPS;
     const [, p, l, fov] = camAt(t, cam);
     const pos = new THREE.Vector3(...p);
-    pos.x += Math.sin(frame / 19) * 0.022 + Math.sin(frame / 7) * 0.006;
-    pos.y += Math.sin(frame / 13) * 0.014;                                   // «ручная» камера
+    pos.x += Math.sin(frame / 19) * 0.018 + Math.sin(frame / 7) * 0.005;
+    pos.y += Math.sin(frame / 13) * 0.011;                                   // «ручная» камера
     return (
       <ShotCtx.Provider value={{ t0, cam: pos }}>
-        <ThreeCanvas width={width} height={height} dpr={0.9}
-          shadows={{ type: THREE.PCFSoftShadowMap }}
-          gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: true }}
-          style={{ backgroundColor: bg }}>
-          <ShotCtx.Provider value={{ t0, cam: pos }}>
-            {fog ? <fog attach="fog" args={fog} /> : null}
-            <CamRig pos={pos} look={new THREE.Vector3(...l)} fov={fov ?? 74} />
-            <Lights preset={light} windowX={windowX} />
-            {children}
-            <EffectComposer multisampling={0}>
-              <Bloom mipmapBlur intensity={0.28} luminanceThreshold={0.92} luminanceSmoothing={0.3} />
-              <Vignette eskil={false} offset={0.3} darkness={0.34} />
-            </EffectComposer>
-          </ShotCtx.Provider>
-        </ThreeCanvas>
+        <AbsoluteFill style={cctv ? { filter: "grayscale(1) contrast(1.18) brightness(0.92)" } : undefined}>
+          <ThreeCanvas width={width} height={height} dpr={0.85}
+            shadows={{ type: THREE.PCFSoftShadowMap }}
+            gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: true }}
+            style={{ backgroundColor: bg }}>
+            <ShotCtx.Provider value={{ t0, cam: pos }}>
+              {fog ? <fog attach="fog" args={fog} /> : null}
+              <CamRig pos={pos} look={new THREE.Vector3(...l)} fov={fov ?? 74} />
+              <Lights preset={light} windowX={windowX} />
+              {children}
+              <EffectComposer multisampling={0}>
+                <Bloom mipmapBlur intensity={cctv ? 0.12 : 0.28} luminanceThreshold={0.92} luminanceSmoothing={0.3} />
+                <Vignette eskil={false} offset={0.3} darkness={cctv ? 0.55 : 0.34} />
+              </EffectComposer>
+            </ShotCtx.Provider>
+          </ThreeCanvas>
+          {cctv ? <CctvHud sec={t} /> : null}
+        </AbsoluteFill>
       </ShotCtx.Provider>
     );
   };
+
+// Наложение камеры наблюдения: ч/б, скан-строки, REC и таймкод.
+const CctvHud: React.FC<{ sec: number }> = ({ sec }) => {
+  const [hh, mm] = narrativeClock(sec);
+  const ss = Math.floor((sec * 4) % 60);
+  const ts = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  return <AbsoluteFill style={{ pointerEvents: "none" }}>
+    <AbsoluteFill style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 2px, transparent 2px, transparent 5px)", opacity: 0.55 }} />
+    <div style={{ position: "absolute", top: 110, left: 70, color: "#e8f2ea", fontFamily: "monospace", fontSize: 34, fontWeight: 700, letterSpacing: 3, textShadow: "0 2px 8px #000" }}>
+      <span style={{ color: "#ff5a5a" }}>●</span> REC &nbsp; CAM 01 &nbsp; ПВЗ WERTY
+    </div>
+    <div style={{ position: "absolute", top: 168, left: 70, color: "#d7e5da", fontFamily: "monospace", fontSize: 28, textShadow: "0 2px 8px #000" }}>{ts}</div>
+    <div style={{ position: "absolute", bottom: 130, right: 70, color: "#d7e5da", fontFamily: "monospace", fontSize: 26, opacity: 0.8, textShadow: "0 2px 8px #000" }}>CAM 01 / OVERHEAD</div>
+  </AbsoluteFill>;
+};
 
 // «Бонк» предмета на ударном слове: масштаб 1→1.35→0.85→1.
 export const bonkAt = (sec: number, t: number, amt = 0.35) => {

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Box, Sign, Clock, canvasTex, useCanvasTex, useSec } from "./kit";
 import type { V3 } from "./kit";
+import { narrativeClock, stopwatchElapsed } from "./viseme";
 
 // мягкая скруглённая деталь (без мультяшной обводки рёбер)
 export const RoundedBox: React.FC<{ p: V3; s: V3; c: string; r?: number; rot?: V3; metal?: number; rough?: number;
@@ -98,23 +99,28 @@ const makeMapTex = () => canvasTex(640, 800, (g) => {
 });
 
 const drawCctv = (g: CanvasRenderingContext2D, empty: boolean, sec: number) => {
-  g.fillStyle = "#0b1718"; g.fillRect(0, 0, 512, 320);
+  // чёрно-белая камераobservation: только серые тона, скан-строки и таймкод
+  g.fillStyle = "#141618"; g.fillRect(0, 0, 512, 320);
   if (empty) {
-    g.fillStyle = "#203133"; g.fillRect(0, 225, 512, 95);
-    g.fillStyle = "#5d6d6c"; g.fillRect(120, 190, 272, 40);
-    g.strokeStyle = "rgba(130,220,190,0.16)"; g.lineWidth = 2;
-    for (let y = 0; y < 320; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
-    g.fillStyle = "#8ef0cf"; g.font = "900 32px Arial, sans-serif"; g.textAlign = "center"; g.fillText("ПУСТО", 256, 110);
+    g.fillStyle = "#2c3034"; g.fillRect(0, 220, 512, 100);
+    g.fillStyle = "#6b7178"; g.fillRect(120, 188, 272, 36);
+    g.fillStyle = "#53595f"; g.fillRect(40, 60, 76, 140);
+    g.fillStyle = "#3c4147"; g.fillRect(400, 60, 60, 160);
+    g.fillStyle = "#d8dde2"; g.font = "900 32px Arial, sans-serif"; g.textAlign = "center"; g.fillText("ПУСТО", 256, 110);
   } else {
-    g.fillStyle = "#2a3d3d"; g.fillRect(80, 140, 160, 120);
-    g.fillStyle = "#8ef0cf"; g.font = "900 24px Arial, sans-serif"; g.textAlign = "left"; g.fillText("CAM 01", 18, 34);
+    g.fillStyle = "#3b4147"; g.fillRect(80, 140, 160, 120);
+    g.fillStyle = "#d8dde2"; g.font = "900 24px Arial, sans-serif"; g.textAlign = "left"; g.fillText("CAM 01", 18, 34);
   }
-  g.fillStyle = "#a8ffdf"; g.font = "700 20px monospace"; g.textAlign = "left";
-  g.fillText(`02:${String(Math.floor(sec / 60) % 60).padStart(2, "0")}:${String(Math.floor(sec) % 60).padStart(2, "0")}`, 18, 298);
-  g.fillStyle = "#ff4d4d"; g.beginPath(); g.arc(485, 28, 8, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.09)"; g.lineWidth = 2;
+  for (let y = 0; y < 320; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+  const [hh, mm] = narrativeClock(sec), ss = Math.floor((sec * 4) % 60);
+  g.fillStyle = "#e6e9ec"; g.font = "700 20px monospace"; g.textAlign = "left";
+  g.fillText(`${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`, 18, 298);
+  g.fillStyle = "#ff5555"; g.beginPath(); g.arc(485, 28, 8, 0, Math.PI * 2); g.fill();
 };
 
 const drawStopwatch = (g: CanvasRenderingContext2D, sec: number) => {
+  const el = stopwatchElapsed(sec);
   g.fillStyle = "#f4f1e6"; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
   g.strokeStyle = "#1b1f26"; g.lineWidth = 12; g.stroke();
   for (let i = 0; i < 60; i++) {
@@ -123,13 +129,18 @@ const drawStopwatch = (g: CanvasRenderingContext2D, sec: number) => {
     g.moveTo(128 + Math.sin(a) * 96, 128 - Math.cos(a) * 96);
     g.lineTo(128 + Math.sin(a) * 110, 128 - Math.cos(a) * 110); g.stroke();
   }
-  g.fillStyle = "#1b1f26"; g.font = "900 34px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(`${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec) % 60).padStart(2, "0")}`, 128, 92);
-  g.font = "700 17px Arial"; g.fillText("СЕКУНДОМЕР", 128, 178);
-  const a = (sec * Math.PI) / 30;
-  g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128);
-  g.lineTo(128 + Math.sin(a) * 90, 128 - Math.cos(a) * 90); g.stroke();
-  g.fillStyle = "#d63a2b"; g.beginPath(); g.arc(128, 128, 8, 0, Math.PI * 2); g.fill();
+  const hh = Math.floor(el / 3600), mm = Math.floor(el / 60) % 60, ss = Math.floor(el) % 60;
+  g.fillStyle = "#1b1f26"; g.font = "900 30px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(`${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`, 128, 84);
+  g.font = "700 15px Arial"; g.fillText("СЕКУНДОМЕР", 128, 186);
+  // секундная стрелка + быстрая стрелка сотых долей — заметное тикание на каждом кадре
+  const aSec = ((el % 60) / 60) * Math.PI * 2;
+  g.lineWidth = 5; g.strokeStyle = "#d63a2b"; g.beginPath(); g.moveTo(128, 128);
+  g.lineTo(128 + Math.sin(aSec) * 84, 128 - Math.cos(aSec) * 84); g.stroke();
+  const aFast = (el * 4 % 60) / 60 * Math.PI * 2;
+  g.lineWidth = 3; g.strokeStyle = "#1b1f26"; g.beginPath(); g.moveTo(128, 128);
+  g.lineTo(128 + Math.sin(aFast) * 66, 128 - Math.cos(aFast) * 66); g.stroke();
+  g.fillStyle = "#1b1f26"; g.beginPath(); g.arc(128, 128, 8, 0, Math.PI * 2); g.fill();
 };
 
 // ---------- реквизит с реальными деталями ----------
@@ -157,18 +168,24 @@ export const Asphalt: React.FC<{ wet?: boolean }> = ({ wet = true }) => {
         <meshStandardMaterial color="#3e5970" roughness={0.06} metalness={0.65} transparent opacity={0.72} />
       </mesh>
     ))}
-    {/* асфальтовая дорога в лес + разметка */}
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 5]} receiveShadow>
-      <planeGeometry args={[3.6, 26]} />
+    {/* Единственная асфальтовая дорога проходит МИМО ПВЗ, а не через него, и уходит в лес.
+        ПВЗ стоит сбоку от дороги, с подъездным карманом для разгрузки «Газели». */}
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-4.6, 0.008, 6]} receiveShadow>
+      <planeGeometry args={[3.6, 38]} />
       <meshStandardMaterial color="#1a2330" roughness={0.3} metalness={0.2} />
     </mesh>
-    {[1.5, 4.5, 7.5, 10.5, 13.5].map((z) => (
-      <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, z]}>
+    {/* подъездной карман / парковка у ПВЗ */}
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.4, 0.007, 4.8]} receiveShadow>
+      <planeGeometry args={[7.2, 4.8]} />
+      <meshStandardMaterial color="#232e3c" roughness={0.38} metalness={0.14} />
+    </mesh>
+    {[-8, -5, -2, 1, 4, 7, 10, 13, 16, 19, 22].map((z) => (
+      <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[-4.6, 0.014, z]}>
         <planeGeometry args={[0.1, 1.1]} /><meshStandardMaterial color="#b9b39a" emissive="#d8c88a" emissiveIntensity={0.12} />
       </mesh>
     ))}
-    {/* неровные сугробы по краям дороги */}
-    {[-2.3, 2.3].map((x) => [1, 3, 5, 7, 9, 11].map((z, i) => (
+    {/* неровные сугробы по краям дороги и за парковкой */}
+    {[-6.6, -2.6].map((x) => [-4, -1, 2, 5, 8, 11, 14, 17].map((z, i) => (
       <mesh key={x + "_" + z} position={[x + Math.sin(i) * 0.14, 0.06, z]} scale={[1.2, 0.5 + (i % 3) * 0.16, 1.4]} castShadow receiveShadow>
         <sphereGeometry args={[0.58, 10, 7]} /><meshStandardMaterial color="#9db1c8" roughness={0.95} />
       </mesh>
@@ -283,10 +300,15 @@ export const Facade: React.FC<{ sec: number }> = ({ sec }) => {
 
 // ---------- Газель с детализированным кузовом, колёсами и конвейером ----------
 export const Gazelle: React.FC<{ leave: number; sec: number }> = ({ leave, sec }) => {
-  const gz = 5.8 + leave * 5.2;
-  const gx = 0.3 + leave * 0.4;
-  const slide = Math.max(0, Math.min(1, (sec - 29) / 6));
-  return (<group position={[gx, 0, gz]}>
+  const s = useSec(); // непрерывное время внутри шота для разгрузки рельса
+  // leave 0..1: из парковки у ПВЗ выезжает на дорогу (x=-4.6) и уходит в лес по +z
+  const k = Math.max(0, Math.min(1, leave));
+  const turn = Math.min(1, k * 2.1);
+  const gx = 0.3 - 4.9 * (turn * turn * (3 - 2 * turn));
+  const gz = 5.8 + 11.5 * k * k;
+  const yaw = -0.42 * Math.sin(turn * Math.PI);
+  const slide = Math.max(0, Math.min(1, (s - 29) / 6)) * (1 - Math.min(1, k * 3));
+  return (<group position={[gx, 0, gz]} rotation={[0, yaw, 0]}>
     {/* рама и кузов */}
     <Box p={[0, 0.62, 0]} s={[1.85, 0.16, 4.2]} c="#252c34" line={false} />
     <RoundedBox p={[0, 1.46, -0.25]} s={[2.15, 2.0, 3.2]} c="#cdd6e0" r={0.08} metal={0.25} rough={0.45} />
@@ -328,14 +350,30 @@ export const Gazelle: React.FC<{ leave: number; sec: number }> = ({ leave, sec }
       <RoundedBox p={[x, 0.98, -1.88]} s={[0.28, 0.18, 0.06]} c="#ff3830" r={0.02} e="#ff2a20" ei={1.8} />
     </group>)}
     <Sign p={[0, 0.62, 3.02]} w={0.42} h={0.14} text="А123АА" bg="#f3f2e8" fg="#1c2633" glow={0.05} sz={34} />
+    {/* при разгоне: снежная пыль из-под колёс и лучи фар в мороси */}
+    {k > 0.02 ? <>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const p = (k * 4 + i * 0.2) % 1;
+        return <mesh key={i} position={[(i % 2 ? 0.95 : -0.95) + Math.sin(i) * 0.2, 0.16 + p * 0.55, -1.9 - p * 2.1]} scale={[0.25 + p * 0.5, 0.18 + p * 0.35, 0.25 + p * 0.5]}>
+          <sphereGeometry args={[0.34, 8, 6]} />
+          <meshStandardMaterial color="#cfdbe8" roughness={1} transparent opacity={0.36 * (1 - p)} depthWrite={false} />
+        </mesh>;
+      })}
+      <mesh position={[0, 0.9, 5.2]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[1.5, 4.4, 16, 1, true]} />
+        <meshBasicMaterial color="#ffdfa0" transparent opacity={0.06} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+      </mesh>
+    </> : null}
   </group>);
 };
 
 // ---------- секундомер: корпус, заводная головка, кнопки, ремешок ----------
 export const Stopwatch: React.FC<{ p?: V3; sec: number; scale?: number; hand?: boolean }> =
-  ({ p = [0.4, 1.35, 0.3], sec, scale = 1, hand = false }) => {
-    const tex = useCanvasTex(256, 256, (g) => drawStopwatch(g, sec), [Math.floor(sec * 2)]);
+  ({ p = [0.35, 1.25, 0.58], sec, scale = 0.52, hand = false }) => {
+    const tex = useCanvasTex(256, 256, (g) => drawStopwatch(g, sec), [Math.floor(sec * 8)]);
     return (<group position={p} scale={[scale, scale, scale]}>
+      {/* устойчивое основание: стоит на столешнице, не проваливается в неё */}
+      <Box p={[0, -0.22, 0]} s={[0.32, 0.12, 0.16]} c="#3a4048" metal={0.45} r={0.25} />
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.23, 0.23, 0.06, 32]} />
         <meshStandardMaterial color="#9aa4b0" metalness={0.85} roughness={0.25} />
@@ -345,14 +383,13 @@ export const Stopwatch: React.FC<{ p?: V3; sec: number; scale?: number; hand?: b
         <meshStandardMaterial color="#d0d8e0" metalness={0.9} roughness={0.2} />
       </mesh>
       <mesh position={[0, 0, 0.035]}><circleGeometry args={[0.2, 32]} />
-        <meshStandardMaterial map={tex} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.35} roughness={0.35} />
+        <meshStandardMaterial map={tex} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.45} roughness={0.35} />
       </mesh>
       <mesh position={[0, 0.27, 0]} castShadow><cylinderGeometry args={[0.035, 0.035, 0.09, 12]} />
         <meshStandardMaterial color="#aeb8c2" metalness={0.85} roughness={0.28} /></mesh>
       <Box p={[0.19, 0.13, 0]} s={[0.07, 0.05, 0.05]} c="#b4bec8" metal={0.8} />
       <Box p={[-0.19, 0.13, 0]} s={[0.07, 0.05, 0.05]} c="#b4bec8" metal={0.8} />
-      {hand ? <Box p={[0, -0.34, 0]} s={[0.055, 0.3, 0.045]} c="#d9c6a8" /> :
-        <Box p={[0, -0.25, 0]} s={[0.28, 0.03, 0.12]} c="#3a4048" />}
+      {hand ? <Box p={[0, -0.34, 0]} s={[0.055, 0.3, 0.045]} c="#d9c6a8" /> : null}
     </group>);
   };
 
@@ -366,7 +403,13 @@ export const Counter: React.FC<{ sec: number; mapVisible?: boolean; cctvEmpty?: 
         <meshStandardMaterial map={floor} roughness={0.46} metalness={0.08} color="#c8d2dc" />
       </mesh>
       <Box p={[0, 3.15, 0]} s={[8, 0.12, 8]} c="#d5d8dc" line={false} />
-      <Box p={[0, 1.6, -3.2]} s={[8, 3.2, 0.14]} c="#46596c" line={false} />
+      {/* задняя стена с проёмом в ОТДЕЛЬНУЮ комнату склада (x=2.1, ширина 1.2) */}
+      <Box p={[-1.25, 1.6, -3.2]} s={[5.5, 3.2, 0.14]} c="#46596c" line={false} />
+      <Box p={[3.35, 1.6, -3.2]} s={[1.3, 3.2, 0.14]} c="#46596c" line={false} />
+      <Box p={[2.1, 2.78, -3.2]} s={[1.2, 0.84, 0.14]} c="#46596c" line={false} />
+      <Box p={[1.48, 1.18, -3.16]} s={[0.08, 2.36, 0.18]} c="#2d3946" metal={0.4} />
+      <Box p={[2.72, 1.18, -3.16]} s={[0.08, 2.36, 0.18]} c="#2d3946" metal={0.4} />
+      <Box p={[2.1, 2.36, -3.16]} s={[1.32, 0.08, 0.18]} c="#2d3946" metal={0.4} />
       <Box p={[-3.95, 1.6, 0]} s={[0.14, 3.2, 8]} c="#3c4e60" line={false} />
       <Box p={[3.95, 1.6, 0]} s={[0.14, 3.2, 8]} c="#3c4e60" line={false} />
       {/* потолочные светильники с металлическим корпусом */}
@@ -387,9 +430,9 @@ export const Counter: React.FC<{ sec: number; mapVisible?: boolean; cctvEmpty?: 
       {/* сканер с лазерным окном, монитор, клавиатура, принтер чеков, лампа */}
       <RoundedBox p={[-0.25, 1.15, 0.35]} s={[0.42, 0.12, 0.36]} c="#222831" r={0.02} />
       <mesh position={[-0.25, 1.215, 0.35]}><planeGeometry args={[0.3, 0.22]} />
-        <meshBasicMaterial color="#43d4a8" toneMapped={false} /></mesh>
-      <mesh position={[-0.25, 1.218, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.26, 0.006]} /><meshBasicMaterial color="#ff3b30" toneMapped={false} /></mesh>
+        <meshBasicMaterial color={sec >= 51.83 ? "#43d4a8" : "#1c262c"} toneMapped={false} /></mesh>
+      {sec >= 51.83 ? <mesh position={[-0.25, 1.218, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.26, 0.006]} /><meshBasicMaterial color="#ff3b30" toneMapped={false} /></mesh> : null}
       <Monitor2 p={[-1.65, 1.12, 0.12]} />
       <RoundedBox p={[-1.1, 1.13, 0.55]} s={[0.5, 0.03, 0.18]} c="#2b323b" r={0.006} />
       {[0, 1, 2].flatMap((r) => [0, 1, 2, 3, 4].map((c) => (
@@ -397,21 +440,24 @@ export const Counter: React.FC<{ sec: number; mapVisible?: boolean; cctvEmpty?: 
       )))}
       <RoundedBox p={[-1.85, 1.24, 0.15]} s={[0.32, 0.25, 0.3]} c="#323a44" r={0.02} />
       <Box p={[-1.85, 1.37, 0.2]} s={[0.22, 0.01, 0.08]} c="#f4f2e8" line={false} />
-      {/* секундомер на стойке (опирается на столешницу y=1.105) */}
-      <Stopwatch p={[0.35, 1.14, 0.58]} sec={sec - 39.44} scale={0.48} />
-      {/* посылки на стойке и у клиента */}
-      <Parcel p={[0.35, 1.27, 0.2]} s={[0.42, 0.3, 0.36]} code="W-117" />
-      <Parcel p={[0.38, 1.53, 0.18]} s={[0.32, 0.2, 0.3]} code="W-118" />
+      {/* секундомер стоит на столешнице (y=1.105) на устойчивом основании и тикает */}
+      <Stopwatch p={[0.35, 1.25, 0.58]} sec={sec} scale={0.52} />
+      {/* посылки на стойке; распечатку тощий кладёт на стойку в 130.9 с */}
+      <Parcel p={[0.35, 1.255, 0.18]} s={[0.42, 0.3, 0.36]} code="W-117" />
+      <Parcel p={[0.38, 1.505, 0.16]} s={[0.32, 0.2, 0.3]} code="W-118" />
+      {sec >= 130.9 ? <Printout p={[-0.35, 1.11, 0.62]} /> : null}
       <Sign p={[-0.9, 0.68, 0.79]} w={1.35} h={0.42} text="ВЫДАЧА" bg="#2463a6" fg="#ffffff" glow={0.2} sz={80} />
-      {/* часы и вывеска на стене */}
-      <Clock p={[-2.35, 2.5, -3.11]} r={0.28} hh={sec < 100 ? 10 : 2} mm={sec < 100 ? 7 : 0} />
+      {/* настенные часы показывают сюжетное время: 22:00 → 22:07 → 22:27 → 02:00 */}
+      {(() => { const [hh, mm] = narrativeClock(sec); return <Clock p={[-1.75, 2.48, -3.11]} r={0.3} hh={hh} mm={mm} />; })()}
       <Sign p={[1.95, 2.45, -3.11]} w={1.6} h={0.45} text="ПВЗ WERTY" bg="#e49b3c" fg="#1d2430" glow={0.45} sz={80} />
-      {/* стеллажи: стойки, полки, коробки с наклейками и штрихкодами */}
-      {[-0.2, 1.55].map((x, r) => <group key={r} position={[x, 0, -2.75]}>
-        {[0, 1, 2].map((k) => <Box key={k} p={[0, 0.35 + k * 0.85, 0]} s={[1.5, 0.06, 0.65]} c="#536478" />)}
-        {[-0.65, 0.65].map((sx) => <Box key={sx} p={[sx, 1.4, 0]} s={[0.06, 2.8, 0.65]} c="#536478" />)}
+      {/* деревянная подставка за стойкой: Артём стоит на ней и его видно поверх столешницы */}
+      <RoundedBox p={[-0.75, 0.125, -0.42]} s={[1.5, 0.25, 0.6]} c="#5b4c3d" r={0.02} rough={0.85} />
+      {/* стеллажи слева от проёма на склад (проём x=1.5..2.7 остаётся свободным) */}
+      {[-2.6, -0.9].map((x, r) => <group key={r} position={[x, 0, -2.75]}>
+        {[0, 1, 2].map((k) => <Box key={k} p={[0, 0.32 + k * 0.72, 0]} s={[1.5, 0.06, 0.65]} c="#536478" />)}
+        {[-0.65, 0.65].map((sx) => <Box key={sx} p={[sx, 1.08, 0]} s={[0.06, 2.16, 0.65]} c="#536478" />)}
         {[0, 1, 2].flatMap((row) => [0, 1, 2].map((col) =>
-          <Parcel key={row + "_" + col} p={[-0.45 + col * 0.45, 0.55 + row * 0.85, 0]}
+          <Parcel key={row + "_" + col} p={[-0.45 + col * 0.45, 0.51 + row * 0.72, 0]}
             s={[0.34 + (col % 2) * 0.06, 0.32 + ((row + col) % 2) * 0.1, 0.34]}
             code={`W-${row}${col}${r}`} />))}
       </group>)}
@@ -434,21 +480,87 @@ export const Counter: React.FC<{ sec: number; mapVisible?: boolean; cctvEmpty?: 
         <mesh position={[0, 0.29, 0]}><torusGeometry args={[0.19, 0.02, 8, 16]} />
           <meshStandardMaterial color="#8c99a6" metalness={0.6} /></mesh>
       </group>
-      {/* стеклянная входная дверь и витрина с рамами (за спиной клиентов) */}
-      <Box p={[-1.2, 1.45, 2.9]} s={[1.3, 2.9, 0.08]} c="#223648" metal={0.4} />
-      <mesh position={[-1.2, 1.55, 2.95]}><planeGeometry args={[1.05, 2.2]} />
-        <meshStandardMaterial color="#6a8aa0" emissive="#7fa3c0" emissiveIntensity={0.18} roughness={0.2} transparent opacity={0.45} />
+      {/* камера наблюдения высоко в углу помещения (видна заранее, до момента «глянуть в камеры») */}
+      <Box p={[3.84, 2.88, -0.15]} s={[0.16, 0.06, 0.16]} c="#2a323b" line={false} />
+      <mesh position={[3.68, 2.78, -0.15]} castShadow>
+        <sphereGeometry args={[0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#d8dde2" roughness={0.25} metalness={0.35} />
       </mesh>
-      <mesh position={[-1.2, 1.0, 2.97]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh position={[3.68, 2.7, -0.15]}><circleGeometry args={[0.055, 12]} />
+        <meshStandardMaterial color="#111820" roughness={0.15} /></mesh>
+      <mesh position={[3.68, 2.7, -0.15]}><circleGeometry args={[0.018, 10]} />
+        <meshBasicMaterial color="#ff4d4d" /></mesh>
+      {/* входная дверь и окно с видом на ночной лес за стеклом */}
+      <WindowForest />
+      <Box p={[-1.2, 1.45, 2.9]} s={[0.08, 2.9, 0.1]} c="#223648" metal={0.4} />
+      <Box p={[-0.55, 1.45, 2.9]} s={[0.08, 2.9, 0.1]} c="#223648" metal={0.4} />
+      <Box p={[-0.88, 2.72, 2.9]} s={[1.4, 0.1, 0.1]} c="#223648" metal={0.4} />
+      <mesh position={[-0.88, 1.55, 2.95]}><planeGeometry args={[1.16, 2.25]} />
+        <meshStandardMaterial color="#7ea6bd" roughness={0.14} metalness={0.1} transparent opacity={0.16} />
+      </mesh>
+      <mesh position={[-0.88, 1.0, 2.97]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.016, 0.016, 0.22, 8]} /><meshStandardMaterial color="#c8d1d8" metalness={0.8} />
       </mesh>
-      <Box p={[0.9, 1.45, 2.9]} s={[4.8, 2.9, 0.08]} c="#223648" metal={0.4} />
-      <mesh position={[0.9, 1.55, 2.95]}><planeGeometry args={[4.5, 2.2]} />
-        <meshStandardMaterial color="#6a8aa0" emissive="#7fa3c0" emissiveIntensity={0.14} roughness={0.2} transparent opacity={0.42} />
+      {/* рамы окна */}
+      {[-0.5, 1.0, 2.5, 3.8].map((x) => <Box key={x} p={[x, 1.65, 2.9]} s={[0.08, 1.7, 0.1]} c="#223648" metal={0.4} />)}
+      <Box p={[1.65, 2.52, 2.9]} s={[4.4, 0.08, 0.1]} c="#223648" metal={0.4} />
+      <Box p={[1.65, 0.82, 2.9]} s={[4.4, 0.08, 0.1]} c="#223648" metal={0.4} />
+      <mesh position={[1.65, 1.67, 2.95]}><planeGeometry args={[4.25, 1.62]} />
+        <meshStandardMaterial color="#7ea6bd" roughness={0.14} metalness={0.1} transparent opacity={0.14} />
       </mesh>
+      <BreathFog sec={sec} />
       {mapVisible ? <PinnedMap p={[3.85, 1.55, -2.3]} rotY={-Math.PI / 2} /> : null}
     </>);
   };
+
+// Лист распечатки с кодом, который тощий кладёт на стойку
+const Printout: React.FC<{ p: V3 }> = ({ p }) => {
+  const tex = useMemo(() => canvasTex(256, 340, (g) => {
+    g.fillStyle = "#f6f4eb"; g.fillRect(0, 0, 256, 340);
+    g.fillStyle = "#222"; g.font = "900 24px Arial"; g.fillText("WERTY / ПВЗ", 18, 38);
+    g.strokeStyle = "#666"; g.lineWidth = 2; g.strokeRect(10, 52, 236, 276);
+    g.font = "700 16px monospace";
+    ["ЗАКАЗ  W-042", "ПОЛУЧАТЕЛЬ: ____", "КОД: 4829", "ВЫДАЧА: ПВЗ WERTY", "", "▌▏▌▏▌ ▌▏▌▏▌▏▌▏▌"].forEach((l, i) => g.fillText(l, 22, 90 + i * 32));
+    for (let i = 0; i < 40; i++) { g.fillRect(24 + i * 5, 272, i % 3 ? 2 : 4, 36); }
+  }), []);
+  return <mesh position={p} rotation={[-Math.PI / 2, 0, -0.16]} receiveShadow>
+    <planeGeometry args={[0.26, 0.34]} /><meshStandardMaterial map={tex} roughness={0.9} side={THREE.DoubleSide} />
+  </mesh>;
+};
+
+// Лес за окном ПВЗ: силуэты сосен и ночное небо (чтобы в окне был реальный вид на лес)
+const WindowForest: React.FC = () => (<group>
+  <mesh position={[1.5, 2.1, 11]}><planeGeometry args={[22, 10]} />
+    <meshBasicMaterial color="#0f1b2d" /></mesh>
+  <mesh position={[1.5, 4.6, 10.8]}><planeGeometry args={[22, 3]} />
+    <meshBasicMaterial color="#182a44" /></mesh>
+  {[[-1.5, 5.0, 4.2], [0.8, 6.3, 3.6], [2.6, 4.8, 4.6], [4.5, 6.8, 4.0], [5.6, 5.2, 4.8], [3.6, 8.2, 5.2], [-0.5, 8.6, 4.5]].map(([x, z, h], i) => (
+    <group key={i} position={[x, 0, z]}>
+      <mesh position={[0, h * 0.13, 0]}><cylinderGeometry args={[0.08, 0.13, h * 0.26, 7]} />
+        <meshStandardMaterial color="#2a241e" roughness={1} /></mesh>
+      {[0, 1, 2, 3].map((k) => <mesh key={k} position={[0, h * (0.3 + k * 0.16), 0]}>
+        <coneGeometry args={[h * (0.28 - k * 0.045), h * 0.3, 8]} />
+        <meshStandardMaterial color={k % 2 ? "#15302e" : "#0f2426"} roughness={0.95} />
+      </mesh>)}
+    </group>
+  ))}
+</group>);
+
+// Следы дыхания на стекле: за Петром было, за безликим — нет
+const BreathFog: React.FC<{ sec: number }> = ({ sec }) => {
+  const show = sec >= 102.5 && sec <= 104.8;
+  const op = show ? Math.min(1, (sec - 102.5) / 0.5) * Math.min(1, (104.8 - sec) / 0.5) : 0;
+  if (op <= 0) return null;
+  return <group position={[-0.9, 1.7, 2.965]}>
+    {[[0.28, 0.05, 0.22], [0.36, -0.12, 0.17], [0.2, -0.04, 0.16]].map(([x, y, r], i) => (
+      <mesh key={i} position={[x, y, 0]}>
+        <circleGeometry args={[r, 18]} />
+        <meshBasicMaterial color="#dbe9f2" transparent opacity={0.24 * op} depthWrite={false} />
+      </mesh>
+    ))}
+    {/* участок стекла за безликим остаётся чистым — без дыхания */}
+  </group>;
+};
 
 const Monitor2: React.FC<{ p: V3 }> = ({ p }) => (
   <group position={p}>
@@ -496,7 +608,29 @@ export const Warehouse: React.FC<{ sec: number; cctvEmpty?: boolean }> = ({ sec,
     </mesh>
     <Box p={[0, 3.2, 0]} s={[9, 0.12, 9]} c="#28323e" line={false} />
     <Box p={[0, 1.6, -3.5]} s={[9, 3.2, 0.14]} c="#374656" line={false} />
-    <Box p={[-4.4, 1.6, 0]} s={[0.14, 3.2, 9]} c="#2d3b49" line={false} />
+    {/* передняя стена с проёмом в ПВЗ (x=2.1, ширина 1.2) — склад отдельная комната */}
+    <Box p={[-1.2, 1.6, 3.5]} s={[6.6, 3.2, 0.14]} c="#324151" line={false} />
+    <Box p={[3.75, 1.6, 3.5]} s={[1.5, 3.2, 0.14]} c="#324151" line={false} />
+    <Box p={[2.1, 2.78, 3.5]} s={[1.2, 0.84, 0.14]} c="#324151" line={false} />
+    {/* левая стена с окном и видом на лес */}
+    <Box p={[-4.4, 1.6, -2.6]} s={[0.14, 3.2, 3.8]} c="#2d3b49" line={false} />
+    <Box p={[-4.4, 1.6, 2.6]} s={[0.14, 3.2, 3.8]} c="#2d3b49" line={false} />
+    <Box p={[-4.4, 0.5, 0]} s={[0.14, 1.0, 1.4]} c="#2d3b49" line={false} />
+    <Box p={[-4.4, 2.8, 0]} s={[0.14, 0.8, 1.4]} c="#2d3b49" line={false} />
+    <mesh position={[-4.32, 1.7, 0]} rotation={[0, -Math.PI / 2, 0]}><planeGeometry args={[1.35, 1.6]} />
+      <meshStandardMaterial color="#7ea6bd" roughness={0.14} transparent opacity={0.14} /></mesh>
+    <mesh position={[-9.5, 2.0, 0]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[16, 8]} />
+      <meshBasicMaterial color="#0f1b2d" /></mesh>
+    {[[-6.2, -2.2, 4.5], [-7.4, 0.6, 5.2], [-6.0, 2.4, 4.0], [-8.2, -0.8, 5.6]].map(([x, z, h], i) => (
+      <group key={i} position={[x, 0, z]}>
+        <mesh position={[0, h * 0.13, 0]}><cylinderGeometry args={[0.08, 0.13, h * 0.26, 7]} />
+          <meshStandardMaterial color="#2a241e" roughness={1} /></mesh>
+        {[0, 1, 2, 3].map((k) => <mesh key={k} position={[0, h * (0.3 + k * 0.16), 0]}>
+          <coneGeometry args={[h * (0.28 - k * 0.045), h * 0.3, 8]} />
+          <meshStandardMaterial color={k % 2 ? "#15302e" : "#0f2426"} roughness={0.95} />
+        </mesh>)}
+      </group>
+    ))}
     <Box p={[4.4, 1.6, 0]} s={[0.14, 3.2, 9]} c="#2d3b49" line={false} />
     {/* высокие стеллажи с паллетами и коробками */}
     {[-3.0, 1.9].map((x, r) => <group key={r} position={[x, 0, -2.6]}>
