@@ -28,9 +28,9 @@ const ARTEM: Actor = {
     [166.13, "realize"], [170.47, "shock"],
   ],
   handF: [
-    [0, ...REST_F], [40.4, ...REST_F], [40.7, -0.42, HEAD_Z - 0.15], [43.5, -0.42, HEAD_Z - 0.15], [43.8, ...REST_F],
-    [107.8, ...REST_F], [108.1, -0.36, HIP + 0.35], [111.3, -0.36, HIP + 0.35], [111.6, ...REST_F],
-    [142.6, ...REST_F], [142.9, -0.44, 1.35], [148.6, -0.44, 1.35], [149.0, ...REST_F],
+    [0, REST_F[0], REST_F[1]], [40.4, REST_F[0], REST_F[1]], [40.7, -0.42, HEAD_Z - 0.15], [43.5, -0.42, HEAD_Z - 0.15], [43.8, REST_F[0], REST_F[1]],
+    [107.8, REST_F[0], REST_F[1]], [108.1, -0.36, HIP + 0.35], [111.3, -0.36, HIP + 0.35], [111.6, REST_F[0], REST_F[1]],
+    [142.6, REST_F[0], REST_F[1]], [142.9, -0.44, 1.35], [148.6, -0.44, 1.35], [149.0, REST_F[0], REST_F[1]],
   ],
   lean: [[69.2, 0], [69.6, 0.13], [79.4, 0.13], [79.7, 0]],
   talk: [[0.2, 6.6], [15.2, 17.0], [40.7, 43.5], [54.0, 55.8], [61.0, 63.2], [108.0, 111.3], [142.9, 148.8], [159.4, 166.0], [170.5, 175.0]],
@@ -43,7 +43,7 @@ const COURIER: Actor = {
   look: { body: "#24344a", hair: "buzz", hairColor: "#1b1a1c", hat: "#c96b27", hatStyle: "cap",
     outfit: "courier", trousers: "#1e2733", shoes: "#15191f", build: 1.18, skin: "#e5c6ab" },
   expr: [[0, "stern"], [37.5, "blank"], [45.6, "stern"]],
-  handB: [[0, ...REST_B], [37.2, ...REST_B], [37.5, 0.42, HEAD_Z - 0.22], [45.4, 0.42, HEAD_Z - 0.22], [45.7, ...REST_B]],
+  handB: [[0, REST_B[0], REST_B[1]], [37.2, REST_B[0], REST_B[1]], [37.5, 0.42, HEAD_Z - 0.22], [45.4, 0.42, HEAD_Z - 0.22], [45.7, REST_B[0], REST_B[1]]],
   hidden: [[48.0, 200]],
 };
 
@@ -54,8 +54,8 @@ const PYOTR: Actor = {
     beard: "#8e8981", glasses: true, outfit: "coat", scarf: "#8a4a3a",
     trousers: "#343a42", shoes: "#1e2228", build: 1.14, skin: "#e8cdb4" },
   expr: [[63.47, "neutral"], [69.53, "whisper"], [79.57, "smug"]],
-  handF: [[63.4, ...REST_F], [66.0, -0.36, HIP + 0.42], [69.4, -0.36, HIP + 0.42], [69.7, ...REST_F],
-    [79.4, ...REST_F], [79.6, -0.38, HIP + 0.24], [80.5, -0.38, HIP + 0.24], [80.8, ...REST_F]],
+  handF: [[63.4, REST_F[0], REST_F[1]], [66.0, -0.36, HIP + 0.42], [69.4, -0.36, HIP + 0.42], [69.7, REST_F[0], REST_F[1]],
+    [79.4, REST_F[0], REST_F[1]], [79.6, -0.38, HIP + 0.24], [80.5, -0.38, HIP + 0.24], [80.8, REST_F[0], REST_F[1]]],
   talk: [[69.53, 79.56]],
   walk: [[63.47, 2.3, 1.5], [67.0, 0.15, 1.25], [79.57, 0.15, 1.25], [81.7, 2.6, 1.7]],
   hidden: [[81.8, 200]],
@@ -69,7 +69,7 @@ const FACELESS: Actor = {
     variant: "faceless", outfit: "coat", prop: "phone", scarf: "#343a44",
     trousers: "#181c24", shoes: "#12151b", build: 0.88, skin: "#f1ece2" },
   expr: [[0, "blank"]],
-  handF: [[0, ...REST_F], [87.3, -0.24, HIP + 0.5], [118.2, -0.24, HIP + 0.5]],
+  handF: [[0, REST_F[0], REST_F[1]], [87.3, -0.24, HIP + 0.5], [118.2, -0.24, HIP + 0.5]],
   walk: [[87.3, 2.4, 1.5], [91.5, 0.55, 1.3], [118.23, 0.55, 1.3], [121.4, 2.8, 2.4]],
   hidden: [[121.5, 200]],
 };
@@ -391,8 +391,10 @@ export const Video: React.FC<VideoProps> = ({ noAudio = false, fromFrame = 0 }) 
         <Sequence from={Math.round((72.40 + 7.1575) * FPS) - fromFrame} name="Роджер продолжение">
           <Audio src={staticFile("roger_b.mp3")} />
         </Sequence>
-        <Audio src={staticFile("music.mp3")} loop
-          volume={(f) => interpolate(f + fromFrame, [0, 25, TOTAL - 45, TOTAL], [0, 0.11, 0.11, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+        <Sequence from={-fromFrame}>
+          <Audio src={staticFile("music.mp3")} loop
+            volume={(f) => interpolate(f, [0, 25, TOTAL - 45, TOTAL], [0, 0.11, 0.11, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+        </Sequence>
       </> : null}
     </AbsoluteFill>
   );

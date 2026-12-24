@@ -7,7 +7,7 @@ import { Box, Sign, Clock, canvasTex, useSec } from "./kit";
 import type { V3 } from "./kit";
 
 // мягкая скруглённая деталь (без мультяшной обводки рёбер)
-export const Round: React.FC<{ p: V3; s: V3; c: string; r?: number; rot?: V3; metal?: number; rough?: number;
+export const RoundedBox: React.FC<{ p: V3; s: V3; c: string; r?: number; rot?: V3; metal?: number; rough?: number;
   e?: string; ei?: number; map?: THREE.Texture | null; shadow?: boolean }> =
   ({ p, s, c, r = 0.04, rot = [0, 0, 0], metal = 0.05, rough = 0.6, e = "#000", ei = 0, map = null, shadow = true }) => {
     const geo = useMemo(() => new RoundedBoxGeometry(s[0], s[1], s[2], 3, Math.min(r, Math.min(...s) * 0.4)), [s[0], s[1], s[2], r]);
