@@ -1,0 +1,42 @@
+name: extract-frames
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Actions run id with Video-4 artifact'
+        default: '51616222370'
+      step:
+        description: 'Frame interval in seconds'
+        default: '6'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get ffmpeg and gh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Download video artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          gh run download "$RUN_ID" -R TimoxaLol/pvz -n Video-4 -D video
+          find video -type f -ls
+      - name: Extract frames
+        env:
+          STEP: ${{ inputs.step }}
+        run: |
+          mkdir -p frames
+          VIDEO=$(find video -type f -name '*.mp4' | head -1)
+          ffmpeg -hide_banner -loglevel error -i "$VIDEO" -vf "fps=1/$STEP,scale=360:-1" -q:v 3 frames/f_%03d.jpg
+          ls -la frames | head -40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2-frames
+          path: frames/*.jpg
