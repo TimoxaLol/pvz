@@ -4,7 +4,7 @@ import React, { createContext, useContext, useMemo } from "react";
 import * as THREE from "three";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
-import { EffectComposer, DepthOfField, Vignette } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -23,7 +23,7 @@ export const useSec = () => { const f = useCurrentFrame(); const { t0 } = useCon
 // ------------------------------------------------------------------ обводка рёбер (как Line Art)
 let lineMat: LineMaterial | null = null;
 const getLineMat = (w: number, h: number) => {
-  if (!lineMat) lineMat = new LineMaterial({ color: LINE, linewidth: 3.2, worldUnits: false });
+  if (!lineMat) lineMat = new LineMaterial({ color: "#2c2a2b", linewidth: 1.6, worldUnits: false, transparent: true, opacity: 0.42 });
   lineMat.resolution.set(w, h);
   return lineMat;
 };
@@ -203,8 +203,8 @@ export const Doodle: React.FC<{ a: Actor }> = ({ a }) => {
     const cv = document.createElement("canvas"); cv.width = CW; cv.height = CH;
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { canvas: cv, tex: t };
   }, []);
-  const f2 = Math.floor(sec * FPS / 2) * 2;                              // по двойкам
-  const t = f2 / FPS;
+  const f2 = useCurrentFrame();                                         // плавные 30 fps
+  const t = sec;
   if (a.hidden?.some(([s, e]) => t >= s && t < e)) return null;
   let ex = a.expr[0][1], tc = -10;
   for (const [tt, e] of a.expr) if (t >= tt) { ex = e; tc = tt; }
@@ -213,15 +213,25 @@ export const Doodle: React.FC<{ a: Actor }> = ({ a }) => {
   let sd = a.seed * 9301 + f2 * 49297; const rnd = () => ((sd = (sd * 233280 + 49297) % 233280) / 233280);
   const dart = Math.sin(t * 1.7 + a.seed * 2) > 0.6 ? 0.9 : Math.sin(t * 1.3 + a.seed) < -0.7 ? -0.9 : 0;
   const talking = a.talk?.some(([s, e]) => t >= s && t < e);
+  const pos = a.walk ? (() => { const [x, z] = track(t, a.walk!); return [x, a.pos[1], z] as V3; })() : a.pos;
+  // походка: фаза шага и амплитуда из фактической скорости перемещения
+  let walkAmp = 0, gait = 0;
+  if (a.walk) {
+    const dt = 0.06, p0 = track(t - dt, a.walk), p1 = track(t + dt, a.walk);
+    const dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    walkAmp = Math.min(1, dist / (2 * dt) / 1.15);
+    gait = (pos[0] + pos[2]) * 5.2 + t * 1.4;
+  }
   const pose: Pose = {
     expr: ex, blink: (f2 + a.seed * 37) % 79 < 3, bonk, breathe: Math.sin(f2 / 14) * 0.012, lookX: dart,
     talk: talking ? 0.25 + 0.75 * Math.abs(Math.sin(t * FPS * Math.PI / 3.5)) : 0,
-    handF: a.handF ? track(t, a.handF) : REST_F, handB: a.handB ? track(t, a.handB) : REST_B,
+    handF: a.handF ? track(t, a.handF) : (walkAmp > 0.1 ? [REST_F[0] + Math.sin(gait) * 0.1 * walkAmp, REST_F[1] + Math.abs(Math.cos(gait)) * 0.07 * walkAmp] : REST_F),
+    handB: a.handB ? track(t, a.handB) : (walkAmp > 0.1 ? [REST_B[0] - Math.sin(gait) * 0.1 * walkAmp, REST_B[1] + Math.abs(Math.cos(gait)) * 0.07 * walkAmp] : REST_B),
     lean: a.lean ? track(t, a.lean)[0] : 0, tilt: Math.sin(t * 1.1 + a.seed) * 0.03,
+    gait, walkAmp,
   };
   drawDoodle(canvas.getContext("2d")!, a.look, pose, rnd);
   tex.needsUpdate = true;
-  const pos = a.walk ? (() => { const [x, z] = track(t, a.walk!); return [x, a.pos[1], z] as V3; })() : a.pos;
   const yaw = Math.atan2(cam.x - pos[0], cam.z - pos[2]);
   const sc = a.scale ?? 1;
   return (
@@ -289,31 +299,32 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
     <pointLight position={[0.5, 1.6, 0.4]} intensity={7} decay={1.3} color="#ffc477" castShadow />
   </>) : preset === "pvzNight" ? (<>
     {/* холодный лунный свет + тёплый натриевый фонарь: длинные мягкие тени на мокром асфальте */}
-    <hemisphereLight args={["#3b5480", "#0a101c", 0.65]} />
-    <directionalLight position={[-5, 8, 4]} intensity={1.35} color="#9db8ea" castShadow
-      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={6} shadow-bias={-0.0006}
+    <hemisphereLight args={["#3b5480", "#0a101c", 0.7]} />
+    <directionalLight position={[-5, 8, 4]} intensity={1.45} color="#9db8ea" castShadow
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={4} shadow-bias={-0.0004} shadow-normalBias={0.02}
       shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} />
     <spotLight position={[2.5, 4.8, 3.6]} angle={0.85} penumbra={0.85}
-      intensity={55} decay={1.35} distance={14} color="#ffbc6b" />
-    <pointLight position={[-1.6, 2.9, -0.8]} intensity={14} decay={1.5} distance={8} color="#ffd28a" />
-    <pointLight position={[0, 2.4, 0.4]} intensity={3.5} decay={1.6} distance={5} color="#a8c4ff" />
+      intensity={60} decay={1.35} distance={14} color="#ffbc6b" />
+    <pointLight position={[-1.6, 2.9, -0.8]} intensity={16} decay={1.5} distance={8} color="#ffd28a" />
+    <pointLight position={[0, 2.4, 0.4]} intensity={4} decay={1.6} distance={5} color="#a8c4ff" />
   </>) : preset === "pvzInterior" ? (<>
-    {/* лампы дневного света над стойкой: мягкие тени, тёплый блик вывески с улицы */}
-    <hemisphereLight args={["#b7cbe0", "#1a2030", 0.62]} />
-    <directionalLight position={[-0.6, 4.0, 2.4]} intensity={1.7} color="#e7f0ff" castShadow
-      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={7} shadow-bias={-0.0005}
+    {/* лампы дневного света над стойкой: мягкие тени, контровой свет с улицы */}
+    <hemisphereLight args={["#b7cbe0", "#1a2030", 0.68]} />
+    <directionalLight position={[-0.6, 4.0, 2.4]} intensity={1.85} color="#e7f0ff" castShadow
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={5} shadow-bias={-0.00035} shadow-normalBias={0.02}
       shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} />
-    <pointLight position={[-0.9, 2.85, -0.3]} intensity={9} decay={1.35} distance={8} color="#fff4da" />
-    <pointLight position={[1.6, 2.3, 1.8]} intensity={5} decay={1.5} distance={7} color="#ffae5e" />
-    <pointLight position={[-2.4, 2.2, -1.9]} intensity={2.5} decay={1.6} distance={5} color="#6f93d8" />
+    <pointLight position={[-0.9, 2.85, -0.3]} intensity={10} decay={1.35} distance={8} color="#fff4da" />
+    <pointLight position={[1.6, 2.3, 1.8]} intensity={6} decay={1.5} distance={7} color="#ffae5e" />
+    <pointLight position={[-2.4, 2.2, -1.9]} intensity={3} decay={1.6} distance={5} color="#6f93d8" />
+    <pointLight position={[-0.9, 1.65, 2.6]} intensity={2.2} decay={1.6} distance={4} color="#cfe4ff" />
   </>) : preset === "pvzWarehouse" ? (<>
     {/* тусклая лампа в глубине склада + холодный свет с улицы */}
-    <hemisphereLight args={["#587096", "#0a0e18", 0.45]} />
-    <directionalLight position={[-4, 6, 3]} intensity={0.85} color="#8faee0" castShadow
-      shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-radius={7}
+    <hemisphereLight args={["#587096", "#0a0e18", 0.52]} />
+    <directionalLight position={[-4, 6, 3]} intensity={1.0} color="#8faee0" castShadow
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-radius={5} shadow-normalBias={0.02}
       shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} />
-    <pointLight position={[0.4, 2.8, -0.4]} intensity={11} decay={1.45} distance={7} color="#ffc785" />
-    <pointLight position={[2.6, 1.9, 0.8]} intensity={3} decay={1.6} distance={5} color="#5d8fd6" />
+    <pointLight position={[0.4, 2.8, -0.4]} intensity={13} decay={1.45} distance={7} color="#ffc785" />
+    <pointLight position={[2.6, 1.9, 0.8]} intensity={4} decay={1.6} distance={5} color="#5d8fd6" />
   </>) : (<>
     <hemisphereLight args={["#cfd8ff", "#141a33", 0.5]} />
     <spotLight position={[-1, 6, 2]} angle={0.5} penumbra={0.6} intensity={60} decay={1} color="#ff8a7a" castShadow />
@@ -321,23 +332,24 @@ const Lights: React.FC<{ preset: LightPreset; windowX: number }> = ({ preset, wi
   </>)
 );
 
-// Сцена-шот: камера по ключам (в секундах голоса), свет-пресет, постобработка (размытие фона, свечение, виньетка).
-export const Scene3D: React.FC<{ t0: number; cam: CamKey[]; focus: V3; light?: LightPreset; bg?: string; windowX?: number;
+// Сцена-шот: камера по ключам (в секундах голоса), свет-пресет, мягкое свечение и виньетка.
+// Глобальный DepthOfField убран: он размывал лица и предметы вместо фона. Глубина достигается
+// светом, туманом и композицией, а резкость лиц и реквизита остаётся полной.
+export const Scene3D: React.FC<{ t0: number; cam: CamKey[]; focus?: V3; light?: LightPreset; bg?: string; windowX?: number;
   fog?: [string, number, number]; exposure?: number; bokeh?: number; children: React.ReactNode }> =
-  ({ t0, cam, focus, light = "day", bg = "#9fbfe0", windowX = -3, fog, exposure = 1.22, bokeh = 6, children }) => {
+  ({ t0, cam, light = "day", bg = "#9fbfe0", windowX = -3, fog, exposure = 1.18, children }) => {
     const frame = useCurrentFrame();
     const { width, height } = useVideoConfig();
     const t = t0 + frame / FPS;
     const [, p, l, fov] = camAt(t, cam);
     const pos = new THREE.Vector3(...p);
-    pos.x += Math.sin(frame / 23) * 0.012; pos.y += Math.sin(frame / 17) * 0.008;   // «ручная» камера
-    // dpr=0.5: буфер WebGL 540×960 растягивается на 1080×1920 — мягкая «киношная» картинка,
-    // субтитры остаются чёткими, а CPU-рендер на GitHub Actions становится в ~4 раза быстрее.
+    pos.x += Math.sin(frame / 19) * 0.022 + Math.sin(frame / 7) * 0.006;
+    pos.y += Math.sin(frame / 13) * 0.014;                                   // «ручная» камера
     return (
       <ShotCtx.Provider value={{ t0, cam: pos }}>
-        <ThreeCanvas width={width} height={height} dpr={0.5}
+        <ThreeCanvas width={width} height={height} dpr={0.9}
           shadows={{ type: THREE.PCFSoftShadowMap }}
-          gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: false }}
+          gl={{ toneMapping: THREE.AgXToneMapping, toneMappingExposure: exposure, antialias: true }}
           style={{ backgroundColor: bg }}>
           <ShotCtx.Provider value={{ t0, cam: pos }}>
             {fog ? <fog attach="fog" args={fog} /> : null}
@@ -345,8 +357,8 @@ export const Scene3D: React.FC<{ t0: number; cam: CamKey[]; focus: V3; light?: L
             <Lights preset={light} windowX={windowX} />
             {children}
             <EffectComposer multisampling={0}>
-              <DepthOfField target={focus} focalLength={0.015} bokehScale={bokeh} height={200} />
-              <Vignette eskil={false} offset={0.28} darkness={0.42} />
+              <Bloom mipmapBlur intensity={0.28} luminanceThreshold={0.92} luminanceSmoothing={0.3} />
+              <Vignette eskil={false} offset={0.3} darkness={0.34} />
             </EffectComposer>
           </ShotCtx.Provider>
         </ThreeCanvas>
