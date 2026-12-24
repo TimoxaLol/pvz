@@ -1,0 +1,52 @@
+name: assemble
+# Склейка 5 сегментов, отрендеренных на 5 репозиториях (100 машин GitHub Actions).
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: '5 run id через запятую (seg1..seg5)'
+        required: true
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Download 5 segments
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          set -euo pipefail
+          mkdir -p seg
+          IFS=',' read -ra IDS <<< "$RUNS"
+          [ "${#IDS[@]}" -eq 5 ] || { echo "Need 5 run ids"; exit 1; }
+          for i in "${!IDS[@]}"; do
+            n=$((i+1))
+            gh run download "${IDS[$i]}" -R "TimoxaLol/pvz-seg$n" -n "seg$n" -D "seg/$n"
+          done
+          : > list.txt
+          for n in 1 2 3 4 5; do
+            F=$(find "seg/$n" -type f -name '*.mp4' | head -1)
+            [ -n "$F" ] || { echo "Missing mp4 for segment $n"; exit 1; }
+            echo "file '$F'" >> list.txt
+          done
+          cat list.txt
+      - name: Concat + encode once
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i list.txt \
+            -c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p -c:a aac -b:a 320k -movflags +faststart \
+            pvz-night-shift-v3.mp4
+          ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets,width,height,r_frame_rate -of default=nw=1 pvz-night-shift-v3.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 pvz-night-shift-v3.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-night-shift-v3
+          path: pvz-night-shift-v3.mp4
+          compression-level: 0
