@@ -4,7 +4,7 @@ import React from "react";
 import { AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont } from "@remotion/google-fonts/Montserrat";
 import { FPS, Scene3D, Doodle, Actor, REST_F, REST_B, HIP, HEAD_Z } from "./kit";
-import { Asphalt, StreetLamp, Pine, Facade, Gazelle, Stopwatch, Counter, Warehouse, SnowFlakes } from "./props";
+import { Asphalt, StreetLamp, Pine, Facade, Gazelle, Counter, Warehouse, SnowFlakes } from "./props";
 import plan from "./plan.json";
 
 const { fontFamily } = loadFont("normal", { weights: ["900"], subsets: ["latin", "cyrillic"] });
@@ -41,7 +41,7 @@ const ARTEM: Actor = {
 const COURIER: Actor = {
   pos: [0.9, 0, 3.4], seed: 2, scale: 1.02,
   look: { body: "#24344a", hair: "buzz", hairColor: "#1b1a1c", hat: "#c96b27", hatStyle: "cap",
-    outfit: "courier", trousers: "#1e2733", shoes: "#15191f", build: 1.18, skin: "#e5c6ab" },
+    outfit: "courier", prop: "stopwatch", trousers: "#1e2733", shoes: "#15191f", build: 1.18, skin: "#e5c6ab" },
   expr: [[0, "stern"], [37.5, "blank"], [45.6, "stern"]],
   handB: [[0, REST_B[0], REST_B[1]], [37.2, REST_B[0], REST_B[1]], [37.5, 0.42, HEAD_Z - 0.22], [45.4, 0.42, HEAD_Z - 0.22], [45.7, REST_B[0], REST_B[1]]],
   hidden: [[48.0, 200]],
@@ -172,7 +172,6 @@ const SHOTS: { t0: number; t1: number; el: React.ReactNode }[] = [
       k(40.7, [1.6, 1.28, 2.95], [1.1, 1.1, 3.45], 62))}
       light="pvzNight" bg="#0d1524" fog={["#0d1524", 8, 22]}>
       <Exterior sec={33.63} /><Gazelle leave={0} sec={33.63} />
-      <Stopwatch p={[1.30, 0.78, 3.48]} sec={2.2 + Math.max(0, 33.63 + 4.0 - 37.63)} scale={0.62} hand />
       <Doodle a={COURIER} />
     </Scene3D>) },
   // 5: 40.70–50.20 — «А чего это ты запустил?» — Газель уезжает в лес
