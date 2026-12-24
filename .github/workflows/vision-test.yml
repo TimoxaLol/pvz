@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       frame:
+        description: Control still
         default: 'f_1725.png'
 permissions:
   contents: read
