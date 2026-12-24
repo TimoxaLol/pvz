@@ -1,0 +1,25 @@
+name: vision-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  models: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Frame
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download 51616222370 -R TimoxaLol/pvz -n Video-4 -D video
+          VIDEO=$(find video -type f -name '*.mp4' | head -1)
+          ffmpeg -hide_banner -loglevel error -ss 12 -i "$VIDEO" -frames:v 1 -vf scale=540:-1 -q:v 4 frames.jpg
+      - name: Probe
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/vision_probe.py frames.jpg
