@@ -1,0 +1,29 @@
+name: analyze
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Actions run id with v2 artifact'
+        default: '51616222370'
+
+permissions:
+  contents: read
+  actions: read
+  models: read
+
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test GitHub Models vision
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p analysis/frames
+          curl -sS -m 60 -X POST https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"Reply with the single word VISION_OK"}]}' \
+            -o analysis/test.json -w "HTTP:%{http_code}\n"
+          head -c 1200 analysis/test.json
