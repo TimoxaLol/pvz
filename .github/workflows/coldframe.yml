@@ -19,6 +19,9 @@ on:
       output-name:
         description: Output file name (optional)
         default: ""
+      min-frames-per-chunk:
+        description: Minimum frames per machine (lower to get all 20 machines on short segments)
+        default: "60"
 
 jobs:
   render:
@@ -28,6 +31,7 @@ jobs:
       chunks: ${{ fromJSON(inputs.chunks) }}
       props: ${{ inputs.props }}
       output-name: ${{ inputs.output-name }}
+      min-frames-per-chunk: ${{ fromJSON(inputs.min-frames-per-chunk) }}
       # project-dir: .        # folder with package.json, if not the repo root
       gl: swangle            # WebGL on CPU runners; "angle" or "egl" if you know better
       # chunk-timeout: 60     # minutes before a stuck machine is stopped
