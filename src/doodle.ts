@@ -93,6 +93,48 @@ export function drawDoodle(ctx: CanvasRenderingContext2D, look: Look, p: Pose, r
     ctx.fillStyle = gloved ? "#26303a" : skin; stroke(0.012);
     ctx.beginPath(); ctx.ellipse(X(h[0]), Y(h[1]), 0.047 * K, 0.038 * K, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   };
+  // Реквизит в передней руке — общий для всех персонажей, включая безликого (телефон).
+  const drawProp = () => {
+    if (look.prop === "phone") {
+      ctx.save(); ctx.translate(X(hF[0]), Y(hF[1])); ctx.rotate(-0.18);
+      ctx.fillStyle = "#161b22"; stroke(0.012);
+      ctx.beginPath(); ctx.roundRect(-0.045 * K, -0.13 * K, 0.09 * K, 0.16 * K, 0.012 * K); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#9fd8ff"; ctx.fillRect(-0.034 * K, -0.115 * K, 0.068 * K, 0.12 * K);
+      ctx.fillStyle = "#1d3348"; ctx.fillRect(-0.028 * K, -0.095 * K, 0.056 * K, 0.02 * K);
+      ctx.restore();
+    } else if (look.prop === "stopwatch") {
+      const ps = p.propSec ?? 0;
+      ctx.save(); ctx.translate(X(hF[0]), Y(hF[1] - 0.05));
+      ctx.fillStyle = "#aab4c0"; stroke(0.012); ctx.beginPath(); ctx.arc(0, 0, 0.075 * K, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f4f1e6"; ctx.beginPath(); ctx.arc(0, 0, 0.062 * K, 0, Math.PI * 2); ctx.fill();
+      const a = ps * Math.PI / 6;
+      stroke(0.011, "#1b1f26"); ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.lineTo(Math.sin(a) * 0.05 * K, -Math.cos(a) * 0.05 * K); ctx.stroke();
+      // секунды в цифровом окошке меняются каждую секунду
+      ctx.fillStyle = "#1b1f26"; ctx.font = `900 ${Math.round(0.026 * K)}px monospace`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(Math.floor(ps) % 60).padStart(2, "0"), 0, 0.03 * K);
+      ctx.fillStyle = "#d63a2b"; ctx.beginPath(); ctx.arc(0, 0, 0.008 * K, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (look.prop === "clipboard") {
+      ctx.save(); ctx.translate(X(hF[0]), Y(hF[1])); ctx.rotate(0.15);
+      ctx.fillStyle = "#8b633c"; stroke(0.012); ctx.fillRect(-0.07 * K, -0.11 * K, 0.14 * K, 0.19 * K); ctx.strokeRect(-0.07 * K, -0.11 * K, 0.14 * K, 0.19 * K);
+      ctx.fillStyle = "#f7f4ea"; ctx.fillRect(-0.055 * K, -0.09 * K, 0.11 * K, 0.15 * K);
+      ctx.fillStyle = "#9aa4b0"; ctx.fillRect(-0.03 * K, -0.12 * K, 0.06 * K, 0.025 * K);
+      ctx.restore();
+    } else if (look.prop === "parcel") {
+      ctx.save(); ctx.translate(X(hF[0]), Y(hF[1] - 0.02));
+      ctx.fillStyle = "#c69762"; stroke(0.014);
+      ctx.fillRect(-0.1 * K, -0.09 * K, 0.2 * K, 0.17 * K); ctx.strokeRect(-0.1 * K, -0.09 * K, 0.2 * K, 0.17 * K);
+      ctx.fillStyle = "#e5d6b8"; ctx.fillRect(-0.014 * K, -0.09 * K, 0.028 * K, 0.17 * K);
+      ctx.fillRect(-0.06 * K, -0.04 * K, 0.055 * K, 0.035 * K);
+      ctx.restore();
+    } else if (look.prop === "keys") {
+      stroke(0.014, "#d8d8d0");
+      ctx.beginPath(); ctx.arc(X(hF[0]), Y(hF[1]), 0.028 * K, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(hF[0]), Y(hF[1] - 0.03 * K)); ctx.lineTo(X(hF[0] + 0.03), Y(hF[1] - 0.09 * K)); ctx.stroke();
+    }
+  };
 
   // тень под ногами на полу
   ctx.fillStyle = "rgba(6,10,16,0.28)"; ctx.beginPath();
@@ -307,6 +349,7 @@ export function drawDoodle(ctx: CanvasRenderingContext2D, look: Look, p: Pose, r
     // ни глаз, ни носа, ни рта, ни дыхания — шапка и восковая кожа уже нарисованы
     ctx.restore();
     limb(shF, hF, p.bendF ?? 0.12, armW, look.body); hand(hF, look.outfit === "parka");
+    drawProp(); // телефон в руке безликого
     return;
   }
 
@@ -392,39 +435,5 @@ export function drawDoodle(ctx: CanvasRenderingContext2D, look: Look, p: Pose, r
   // ---- ПЕРЕДНЯЯ РУКА + РЕКВИЗИТ
   limb(shF, hF, p.bendF ?? 0.12, armW, look.body);
   hand(hF, look.outfit === "parka");
-  if (look.prop === "phone") {
-    ctx.save(); ctx.translate(X(hF[0]), Y(hF[1])); ctx.rotate(-0.18);
-    ctx.fillStyle = "#161b22"; stroke(0.012);
-    ctx.beginPath(); ctx.roundRect(-0.045 * K, -0.13 * K, 0.09 * K, 0.16 * K, 0.012 * K); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#9fd8ff"; ctx.fillRect(-0.034 * K, -0.115 * K, 0.068 * K, 0.12 * K);
-    ctx.fillStyle = "#1d3348"; ctx.fillRect(-0.028 * K, -0.095 * K, 0.056 * K, 0.02 * K);
-    ctx.restore();
-  } else if (look.prop === "stopwatch") {
-    const ps = p.propSec ?? 0;
-    ctx.save(); ctx.translate(X(hF[0]), Y(hF[1] - 0.05));
-    ctx.fillStyle = "#aab4c0"; stroke(0.012); ctx.beginPath(); ctx.arc(0, 0, 0.075 * K, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f4f1e6"; ctx.beginPath(); ctx.arc(0, 0, 0.062 * K, 0, Math.PI * 2); ctx.fill();
-    const a = ps * Math.PI / 6;
-    stroke(0.011, "#1b1f26"); ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.lineTo(Math.sin(a) * 0.05 * K, -Math.cos(a) * 0.05 * K); ctx.stroke();
-    ctx.fillStyle = "#d63a2b"; ctx.beginPath(); ctx.arc(0, 0, 0.008 * K, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  } else if (look.prop === "clipboard") {
-    ctx.save(); ctx.translate(X(hF[0]), Y(hF[1])); ctx.rotate(0.15);
-    ctx.fillStyle = "#8b633c"; stroke(0.012); ctx.fillRect(-0.07 * K, -0.11 * K, 0.14 * K, 0.19 * K); ctx.strokeRect(-0.07 * K, -0.11 * K, 0.14 * K, 0.19 * K);
-    ctx.fillStyle = "#f7f4ea"; ctx.fillRect(-0.055 * K, -0.09 * K, 0.11 * K, 0.15 * K);
-    ctx.fillStyle = "#9aa4b0"; ctx.fillRect(-0.03 * K, -0.12 * K, 0.06 * K, 0.025 * K);
-    ctx.restore();
-  } else if (look.prop === "parcel") {
-    ctx.save(); ctx.translate(X(hF[0]), Y(hF[1] - 0.02));
-    ctx.fillStyle = "#c69762"; stroke(0.014);
-    ctx.fillRect(-0.1 * K, -0.09 * K, 0.2 * K, 0.17 * K); ctx.strokeRect(-0.1 * K, -0.09 * K, 0.2 * K, 0.17 * K);
-    ctx.fillStyle = "#e5d6b8"; ctx.fillRect(-0.014 * K, -0.09 * K, 0.028 * K, 0.17 * K);
-    ctx.fillRect(-0.06 * K, -0.04 * K, 0.055 * K, 0.035 * K);
-    ctx.restore();
-  } else if (look.prop === "keys") {
-    stroke(0.014, "#d8d8d0");
-    ctx.beginPath(); ctx.arc(X(hF[0]), Y(hF[1]), 0.028 * K, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(X(hF[0]), Y(hF[1] - 0.03 * K)); ctx.lineTo(X(hF[0] + 0.03), Y(hF[1] - 0.09 * K)); ctx.stroke();
-  }
+  drawProp();
 }

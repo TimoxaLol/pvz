@@ -78,9 +78,9 @@ export const narrativeClock = (sec: number): [number, number] => {
 // Секундомер запущен доставщиком в 22:00 (пальцем в 39.44 с).
 export const STOPWATCH_START = 39.44;
 // Показывает прошедшее с 22:00 время: в 22:07 → 00:07:xx, в 02:00 → 04:00:xx.
-// Секунды и стрелка тикают непрерывно и заметно на каждом кадре.
+// Секунды в тексте меняются ровно на 1 каждую реальную секунду; стрелка движется плавно.
 export const stopwatchElapsed = (sec: number): number => {
   const [hh, mm] = narrativeClock(sec);
   const mins = ((hh * 60 + mm) - (22 * 60) + 24 * 60) % (24 * 60);
-  return Math.max(0, mins * 60 + (sec * 4) % 60);
+  return Math.max(0, mins * 60 + Math.floor(sec) % 60);
 };

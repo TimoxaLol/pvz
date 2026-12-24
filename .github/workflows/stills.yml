@@ -1,5 +1,5 @@
-name: v4-control-stills
-# Контрольные кадры v4: рендер на GitHub Actions (не на телефоне).
+name: v5-control-stills
+# Контрольные кадры v5: рендер на GitHub Actions (не на телефоне).
 on:
   workflow_dispatch:
 permissions:
@@ -18,12 +18,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p stills
-          for N in 1410 1725 1845 2220 2880 4080 4215 4350 4800 5040; do
+          for N in 30 700 1050 1150 1420 1725 2790 3600 4390 5060; do
             echo "=== frame $N"
             npx remotion still src/index.ts Video "stills/f_${N}.png" --frame=$N --gl=swangle --log=error
           done
           ls -lh stills
       - uses: actions/upload-artifact@v4
         with:
-          name: v4-stills
+          name: v5-stills
           path: stills/*.png

@@ -5,7 +5,7 @@ import React from "react";
 import { AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont } from "@remotion/google-fonts/Montserrat";
 import { FPS, Scene3D, Doodle, Actor, REST_F, REST_B, HIP, HEAD_Z, useSec } from "./kit";
-import { Asphalt, StreetLamp, Pine, Facade, Gazelle, Counter, Warehouse, SnowFlakes, CctvMonitor } from "./props";
+import { Asphalt, StreetLamp, Pine, Facade, Gazelle, RoadCorner, Counter, Warehouse, SnowFlakes, CctvMonitor } from "./props";
 import plan from "./plan.json";
 
 const { fontFamily } = loadFont("normal", { weights: ["900"], subsets: ["latin", "cyrillic"] });
@@ -40,7 +40,8 @@ const ARTEM: Actor = {
 
 // Доставщик: оранжевая кепка, тёмно-синяя куртка со светоотражающей полосой, секундомер в руке.
 const COURIER: Actor = {
-  pos: [0.9, 0, 3.4], seed: 2, scale: 1.02,
+  // стоит заметно впереди и левее распахнутых задних дверей газели: дверь не перекрывает секундомер
+  pos: [0.35, 0, 3.55], seed: 2, scale: 1.02,
   look: { body: "#24344a", hair: "buzz", hairColor: "#1b1a1c", hat: "#c96b27", hatStyle: "cap",
     outfit: "courier", prop: "stopwatch", trousers: "#1e2733", shoes: "#15191f", build: 1.18, skin: "#e5c6ab" },
   expr: [[0, "stern"], [37.5, "blank"], [45.6, "stern"]],
@@ -58,8 +59,8 @@ const PYOTR: Actor = {
   handF: [[63.4, REST_F[0], REST_F[1]], [66.0, -0.36, HIP + 0.42], [69.4, -0.36, HIP + 0.42], [69.7, REST_F[0], REST_F[1]],
     [79.4, REST_F[0], REST_F[1]], [79.6, -0.38, HIP + 0.24], [80.5, -0.38, HIP + 0.24], [80.8, REST_F[0], REST_F[1]]],
   lean: [[69.4, 0, 0], [70.0, -0.26, 0], [79.4, -0.26, 0], [79.9, 0, 0]],
-  walk: [[63.47, -0.88, 2.95], [66.5, 0.15, 1.3], [79.57, 0.15, 1.3], [81.7, -0.88, 2.95]],
-  hidden: [[81.8, 200]],
+  walk: [[63.47, -0.88, 2.95], [66.5, 0.15, 1.3], [79.57, 0.15, 1.3], [81.15, -0.88, 2.95]],
+  hidden: [[81.2, 200]],
 };
 
 // Безликий: высокий, худой, плотная чёрная шапка (лоб полностью закрыт),
@@ -71,8 +72,9 @@ const FACELESS: Actor = {
     trousers: "#181c24", shoes: "#12151b", build: 0.88, skin: "#f1ece2" },
   expr: [[0, "blank"]],
   handF: [[0, REST_F[0], REST_F[1]], [87.3, -0.24, HIP + 0.5], [118.2, -0.24, HIP + 0.5]],
-  walk: [[87.3, -0.88, 2.95], [91.5, 0.2, 1.3], [118.23, 0.2, 1.3], [121.4, -0.88, 2.95]],
-  hidden: [[121.5, 200]],
+  // доходит до двери и исчезает (вышел), а не застывает в кадре
+  walk: [[87.3, -0.88, 2.95], [91.5, 0.2, 1.3], [118.23, 0.2, 1.3], [120.65, -0.88, 2.95]],
+  hidden: [[120.7, 200]],
 };
 
 // «Тощая кожа»: очень высокий, узкий, рваное пальто, седые длинные волосы,
@@ -95,12 +97,13 @@ const Exterior: React.FC<{ sec: number; extraPines?: boolean }> = ({ sec, extraP
   <StreetLamp p={[3.1, 0, 3.4]} />
   <StreetLamp p={[-2.5, 0, 10.2]} />
   <group position={[2.0, 0, 0]}><Facade sec={sec} /></group>
-  {/* лес за спиной и вдоль дороги в лес */}
-  {[-8.2, -6.8, -2.1, 5.6, 7.2, 8.8].map((x, i) => <Pine key={"a" + i} p={[x, 0, 3.0 + (i % 3) * 2.2]} h={4.2 + (i % 3) * 0.8} />)}
-  {[-6.9, -1.6, 0.6, 3.2, 5.8, 8.0].map((x, i) => <Pine key={"b" + i} p={[x, 0, -3.5 - (i % 3) * 2.4]} h={4.6 + (i % 3) * 0.9} />)}
-  {extraPines ? [-7.6, -2.0, 1.2, 4.5].flatMap((x, i) => [11.5, 15.0, 19.0].map((z, j) => (
+  {/* лес только по краям и за зданием: ничего не стоит перед камерой и не закрывает лицо Артёма */}
+  {[-8.6, -7.4, 8.2, 9.6].map((x, i) => <Pine key={"a" + i} p={[x, 0, 4.0 + (i % 3) * 2.4]} h={4.4 + (i % 3) * 0.8} />)}
+  {[-7.2, -1.6, 0.6, 3.2, 5.8, 8.0].map((x, i) => <Pine key={"b" + i} p={[x, 0, -4.6 - (i % 3) * 2.4]} h={4.6 + (i % 3) * 0.9} />)}
+  {extraPines ? [-9.2, 9.4].flatMap((x, i) => [13.5, 17.0, 20.0].map((z, j) => (
     <Pine key={"c" + i + "_" + j} p={[x + Math.sin(j + i) * 0.5, 0, z]} h={4.5 + ((i + j) % 3) * 0.9} />
   ))) : null}
+  <RoadCorner />
   <SnowFlakes />
 </>);
 
@@ -136,6 +139,16 @@ const FinaleCard: React.FC = () => {
   );
 };
 
+// Портрет одного из приходивших на чистом чёрном фоне (показ по одному, смена каждые ~1.45 с)
+const ClientCard: React.FC<{ t0: number; a: Actor }> = ({ t0, a }) => (
+  <Scene3D t0={t0} cam={cam(
+    k(t0, [0, 1.48, 2.35], [0, 1.32, 0], 48),
+    k(t0 + 2, [0, 1.44, 2.15], [0, 1.32, 0], 46))}
+    light="pvzInterior" bg="#000000" exposure={1.0}>
+    <Doodle a={{ ...a, pos: [0, 0, 0], walk: undefined, hidden: undefined }} />
+  </Scene3D>
+);
+
 // ================================================================ КАМЕРА И ШОТЫ
 type CamK = [number, [number, number, number], [number, number, number], number?];
 const cam = (...keys: CamK[]) => keys;
@@ -145,29 +158,29 @@ const SHOTS: { t0: number; t1: number; el: React.ReactNode }[] = [
   // 0: 0–6.70 — хук: «Десять тысяч рублей за одну ночь», Артём идёт по обочине к ПВЗ
   { t0: 0, t1: 6.70, el: (
     <Scene3D t0={0} cam={cam(
-      k(0, [-6.6, 2.1, 12.4], [-2.0, 1.8, 5.2], 70),
-      k(3.3, [-5.2, 1.85, 10.0], [-1.4, 1.7, 4.6], 72),
-      k(6.7, [-3.8, 1.6, 8.2], [-0.9, 1.65, 4.0], 74))}
-      light="pvzNight" bg="#0d1524" fog={["#0d1524", 10, 30]}>
+      k(0, [-7.2, 2.3, 14.5], [0.6, 2.35, 3.5], 76),
+      k(3.3, [-6.4, 2.15, 13.0], [0.8, 2.45, 3.2], 76),
+      k(6.7, [-5.4, 2.0, 11.6], [0.8, 2.45, 3.0], 76))}
+      light="pvzNight" bg="#0d1524" fog={["#0d1524", 12, 34]}>
       <Exterior sec={0} extraPines />
       <Doodle a={{ ...ARTEM, pos: [-4.6, 0, 11.2], walk: [[0, -4.6, 11.2], [6.7, -2.5, 5.4]] }} />
     </Scene3D>) },
-  // 1: 6.70–17.07 — «ПВЗ на окраине, одна дорога, лес за спиной»
+  // 1: 6.70–17.07 — «ПВЗ на окраине, одна дорога, лес за спиной» (вывеска целиком в кадре)
   { t0: 6.70, t1: 17.07, el: (
     <Scene3D t0={6.70} cam={cam(
-      k(6.70, [-6.4, 2.4, 11.2], [0.2, 1.9, 2.6], 72),
-      k(11.8, [-4.5, 2.0, 9.0], [0.4, 1.8, 2.5], 70),
-      k(17.07, [-2.6, 1.7, 7.2], [0.6, 1.75, 2.6], 68))}
-      light="pvzNight" bg="#0d1524" fog={["#0d1524", 10, 30]}>
+      k(6.70, [-6.4, 2.4, 11.2], [1.2, 2.25, 2.8], 76),
+      k(11.8, [-4.8, 2.1, 9.6], [1.4, 2.35, 2.7], 76),
+      k(17.07, [-3.4, 1.85, 8.2], [1.6, 2.4, 2.6], 76))}
+      light="pvzNight" bg="#0d1524" fog={["#0d1524", 12, 34]}>
       <Exterior sec={6.7} extraPines />
     </Scene3D>) },
   // 2: 17.07–25.80 — «В десять часов я пришёл. Вывеска горит... морось светится... Только лес»
   { t0: 17.07, t1: 25.80, el: (
     <Scene3D t0={17.07} cam={cam(
-      k(17.07, [-3.4, 1.6, 7.6], [0.2, 2.1, 2.6], 72),
-      k(21.3, [-2.3, 1.5, 6.2], [0.3, 2.2, 2.6], 68),
-      k(25.80, [-1.1, 1.45, 5.2], [-0.2, 1.9, 2.7], 66))}
-      light="pvzNight" bg="#0d1524" fog={["#0d1524", 9, 26]}>
+      k(17.07, [-3.6, 1.7, 8.4], [1.5, 2.4, 2.6], 76),
+      k(21.3, [-2.9, 1.6, 7.4], [1.5, 2.4, 2.6], 76),
+      k(25.80, [-2.6, 1.65, 7.0], [1.0, 2.3, 2.7], 76))}
+      light="pvzNight" bg="#0d1524" fog={["#0d1524", 11, 30]}>
       <Exterior sec={17.07} />
       <Doodle a={{ ...ARTEM, pos: [-2.2, 0, 4.6], walk: [[17.07, -2.2, 4.6], [20.5, -1.35, 3.95], [25.8, -1.05, 3.65]] }} />
     </Scene3D>) },
@@ -348,16 +361,20 @@ const SHOTS: { t0: number; t1: number; el: React.ReactNode }[] = [
       light="pvzInterior" bg="#1a2434">
       <Interior sec={138.93} cctvEmpty />
     </Scene3D>) },
-  // 22: 142.37–149.23 — от первого лица (глаза Артёма) из-за угла бетонной колонны склада:
-  // тощий всё ещё стоит там же, где его оставили, и не двигается.
+  // 22: 142.37–149.23 — от первого лица (глаза Артёма): выглядывает из-за колонны на складе
+  // через проём в ОСНОВНОЕ помещение — безликий стоит ЗА стойкой, телефон в руке, не двигается.
   { t0: 142.37, t1: 149.23, el: (
     <Scene3D t0={142.37} cam={cam(
-      k(142.37, [-0.25, 1.52, -1.45], [1.7, 1.22, -1.5], 74),
-      k(146.0, [-0.18, 1.48, -1.5], [1.85, 1.2, -1.5], 66),
-      k(149.23, [-0.12, 1.45, -1.55], [1.9, 1.18, -1.5], 60))}
-      light="pvzWarehouse" bg="#101927" fog={["#101927", 8, 22]}>
+      k(142.37, [3.45, 1.52, 0.65], [1.65, 1.4, 4.2], 52),
+      k(146.0, [3.3, 1.5, 0.8], [1.7, 1.4, 4.2], 50),
+      k(149.23, [3.15, 1.48, 0.95], [1.75, 1.4, 4.2], 48))}
+      light="pvzWarehouse" bg="#101927" fog={["#101927", 9, 26]}>
       <Warehouse sec={142.37} cctvEmpty />
-      <Doodle a={{ ...GAUNT, pos: [1.9, 0, -1.5], scale: 0.98, hidden: undefined, walk: undefined }} />
+      {/* основное помещение за проёмом склада (сдвинуто на z=+6.75) */}
+      <group position={[0, 0.005, 6.75]}>
+        <Counter sec={142.37} />
+        <Doodle a={{ ...FACELESS, pos: [0.7, 0, -0.32], scale: 1.02, hidden: undefined, walk: undefined }} />
+      </group>
     </Scene3D>) },
   // 23: 149.23–159.37 — карта на скотче: лес, дорога, дом «Там сидит СМОТРИТЕЛЬ»
   { t0: 149.23, t1: 159.37, el: (
@@ -378,18 +395,20 @@ const SHOTS: { t0: number; t1: number; el: React.ReactNode }[] = [
       light="pvzInterior" bg="#1a2434">
       <Interior sec={159.37} /><Doodle a={ARTEM} />
     </Scene3D>) },
-  // 25: 166.13–170.47 — «кто из них был клиентом, а кто предупреждением»: ВСЕ клиенты в一幅
-  { t0: 166.13, t1: 170.47, el: (
-    <Scene3D t0={166.13} cam={cam(
-      k(166.13, [2.2, 1.6, 2.75], [-0.15, 1.35, 0.7], 74),
-      k(170.47, [1.3, 1.5, 2.3], [-0.3, 1.38, 0.4], 68))}
-      light="pvzInterior" bg="#1a2434">
-      <Interior sec={166.13} />
-      <Doodle a={ARTEM} />
-      <Doodle a={{ ...PYOTR, pos: [-0.55, 0, 1.7], walk: undefined, hidden: undefined, scale: 0.85, expr: [[0, "neutral"]] }} />
-      <Doodle a={{ ...FACELESS, pos: [0.35, 0, 1.75], walk: undefined, hidden: undefined, scale: 0.85 }} />
-      <Doodle a={{ ...GAUNT, pos: [1.25, 0, 1.7], walk: undefined, hidden: undefined, scale: 0.85 }} />
-    </Scene3D>) },
+  // 25: 166.13–170.47 — «кто из них был клиентом, а кто предупреждением»:
+  // по одному портрету на чёрном фоне, смена каждые ~1.45 с.
+  { t0: 166.13, t1: 170.47, el: <>
+    {[
+      { t0: 166.13, a: PYOTR },
+      { t0: 167.577, a: FACELESS },
+      { t0: 169.023, a: GAUNT },
+    ].map((c, i, arr) => {
+      const end = i + 1 < arr.length ? arr[i + 1].t0 : 170.47;
+      return <Sequence key={i} from={Math.round((c.t0 - 166.13) * FPS)} durationInFrames={Math.round((end - c.t0) * FPS)}>
+        <ClientCard t0={c.t0} a={c.a} />
+      </Sequence>;
+    })}
+  </> },
   // 26: 170.47–175.70 — финал на чёрном фоне
   { t0: 170.47, t1: 175.70, el: <FinaleCard /> },
 ];
@@ -404,9 +423,9 @@ const Caption: React.FC<{ fromFrame: number }> = ({ fromFrame }) => {
   const s = spring({ frame: f - g.start, fps, config: { damping: 11, stiffness: 240, mass: 0.55 } });
   return (
     <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 520, pointerEvents: "none" }}>
-      <div style={{ fontFamily, fontWeight: 900, fontSize: 88, lineHeight: 1.06, color: "white", textAlign: "center", maxWidth: 940,
-        transform: `scale(${interpolate(s, [0, 1], [0.76, 1])})`, WebkitTextStroke: "16px black", paintOrder: "stroke fill",
-        textShadow: "0 6px 0 rgba(0,0,0,0.55)" }}>{g.text}</div>
+      <div style={{ fontFamily, fontWeight: 900, fontSize: 62, lineHeight: 1.08, color: "white", textAlign: "center", maxWidth: 900,
+        transform: `scale(${interpolate(s, [0, 1], [0.82, 1])})`, WebkitTextStroke: "10px black", paintOrder: "stroke fill",
+        textShadow: "0 4px 0 rgba(0,0,0,0.55)" }}>{g.text}</div>
     </AbsoluteFill>
   );
 };
