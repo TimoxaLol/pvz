@@ -54,19 +54,26 @@ words = [dict(w) for w in roger if w["e"] <= 72.40]
 words += [{"w": w["w"], "s": round(w["s"] + JACK_AT, 3), "e": round(w["e"] + JACK_AT, 3)} for w in jack]
 words += [{"w": w["w"], "s": round(w["s"] + SHIFT, 3), "e": round(w["e"] + SHIFT, 3)} for w in roger if w["s"] >= ROGER_CUT_END]
 
-# Fix a few whisper.cpp mis-spellings in the displayed captions only
-FIX = {
-    "Неспередней,": "Не спереди,",
-    "куху": "к уху",
-    "Доставчик,": "Доставщик,",
-    "кот": "код",
-    "Кот": "Код",
-}
-for w in words:
-    if w["w"] in FIX:
-        w["w"] = FIX[w["w"]]
-
 words.sort(key=lambda w: w["s"])
+
+# Correct whisper.cpp recognition against the author's exact voiceover script.
+# Same word count => every word keeps its exact spoken timestamp.
+CANON = {
+    20: "ПВЗ", 21: "«Werty»,",
+    68: "Не с передней,",
+    84: "Доставщик,",
+    146: "десять семь,",
+    158: "код",
+    218: "Не", 219: "маска,", 220: "не", 221: "шрам —",
+    253: "дрогнули.", 254: "Выдал", 255: "заготовку:", 256: "«Ваш", 262: "выдачи».",
+    276: "тик секундомера",
+    313: "Код",
+    378: "Подпись:", 379: "«Там", 381: "СМОТРИТЕЛЬ».",
+    419: "— или", 427: "лесу?",
+}
+for i, txt in CANON.items():
+    words[i]["w"] = txt
+
 (ROOT / "src/words.json").write_text(json.dumps(words, ensure_ascii=False, indent=0), encoding="utf-8")
 print(f"{len(words)} words -> src/words.json")
 print("first:", " ".join(w["w"] for w in words[:20]))
