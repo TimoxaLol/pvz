@@ -31,10 +31,17 @@ for attempt in range(8):
             headers={"Authorization": "Bearer " + os.environ["TOKEN"], "Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=60) as r:
-            d = json.load(r)
-        txt = d["choices"][0]["message"]["content"]
+            raw = r.read().decode()
+            status = r.status
+        try:
+            d = json.loads(raw)
+            txt = d["choices"][0]["message"]["content"]
+        except Exception as pe:
+            print("retry", idx, attempt, "BADJSON", status, str(pe)[:60], raw[:300], flush=True)
+            time.sleep(3 + attempt * 3)
+            continue
         open("result.json", "w").write(txt)
-        print("OK frame", idx, txt[:200])
+        print("OK frame", idx, txt[:200], flush=True)
         break
     except urllib.error.HTTPError as e:
         print("retry", idx, attempt, "HTTP", e.code, e.read().decode()[:200], flush=True)
