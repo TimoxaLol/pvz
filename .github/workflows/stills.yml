@@ -1,0 +1,29 @@
+name: v4-control-stills
+# Контрольные кадры v4: рендер на GitHub Actions (не на телефоне).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Render control frames
+        run: |
+          set -euo pipefail
+          mkdir -p stills
+          for N in 1410 1725 1845 2220 2880 4080 4215 4350 4800 5040; do
+            echo "=== frame $N"
+            npx remotion still src/index.ts Video "stills/f_${N}.png" --frame=$N --gl=swangle --log=error
+          done
+          ls -lh stills
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v4-stills
+          path: stills/*.png
